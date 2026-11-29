@@ -33,6 +33,10 @@ import { ProfileComponent } from './pages/profile/profile.component';
 import { MessagesComponent } from './pages/messages/messages.component';
 import { LaunchingSoonComponent } from './pages/launching-soon/launching-soon.component';
 import { ThemeDatePickerComponent } from './components/theme-date-picker/theme-date-picker.component';
+import { MiconComponent } from './components/micon/micon.component';
+import { MealPlanSummaryComponent } from './components/meal-plan-summary/meal-plan-summary.component';
+import { PageHeroComponent } from './components/page-hero/page-hero.component';
+import { EventPlannerComponent } from './pages/event-planner/event-planner.component';
 
 @NgModule({
   declarations: [
@@ -59,7 +63,8 @@ import { ThemeDatePickerComponent } from './components/theme-date-picker/theme-d
     MobileNavComponent,
     ProfileComponent,
     MessagesComponent,
-    LaunchingSoonComponent
+    LaunchingSoonComponent,
+    EventPlannerComponent
   ],
   imports: [
     BrowserModule,
@@ -67,7 +72,10 @@ import { ThemeDatePickerComponent } from './components/theme-date-picker/theme-d
     CommonModule,
     AppRoutingModule,
     HttpClientModule,
-    ThemeDatePickerComponent
+    ThemeDatePickerComponent,
+    MiconComponent,
+    MealPlanSummaryComponent,
+    PageHeroComponent
   ],
   providers: [],
   bootstrap: [AppComponent]

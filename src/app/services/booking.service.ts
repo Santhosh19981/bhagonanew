@@ -4,6 +4,7 @@ import { BehaviorSubject, Observable, forkJoin, of } from 'rxjs';
 import { map, switchMap, tap } from 'rxjs/operators';
 import { AuthService } from './auth.service';
 import { config } from '../config';
+import { MealPlan, mealGuests } from './meal-plan.model';
 
 @Injectable({
   providedIn: 'root'
@@ -20,7 +21,9 @@ export class BookingService {
     selectedChefs: [] as any[],
     selectedVendor: null as any,
     eventId: '',
-    serviceId: ''
+    serviceId: '',
+    /** Multi-day plan from the event planner (null for the old single-day flow). */
+    mealPlan: null as MealPlan | null
   };
 
   private serviceCart: any[] = [];
@@ -137,7 +140,8 @@ export class BookingService {
       selectedChefs: [],
       selectedVendor: null,
       eventId: '',
-      serviceId: ''
+      serviceId: '',
+      mealPlan: null
     };
     this.saveToLocalStorage();
   }
@@ -187,10 +191,29 @@ export class BookingService {
       payment_method: paymentMethod
     };
 
+    const plan = orderType === 'event' ? this.eventBooking.mealPlan : null;
     return this.http.post<any>(`${this.apiUrl}/bookings`, bookingData).pipe(
       switchMap(res => {
         const bookingId = res.booking_id;
         const orderId = res.order_id; // Capture alphanumeric ID
+        if (plan?.days?.length) {
+          // Multi-day plan: every day, meal and dish saved in one transaction
+          const prices = this.menuPriceMap();
+          const names = new Map<number, string>((this.eventBooking.menuSelection || []).map((m: any) => [Number(m.menu_item_id || m.id), m.name || m.item_name]));
+          const days = plan.days.map(d => ({
+            date: d.date,
+            slots: d.meals.map(m => ({
+              slot_id: m.slotId,
+              slot_name: m.slotName,
+              veg_guests: Number(m.veg) || 0,
+              non_veg_guests: Number(m.nonVeg) || 0,
+              items: m.itemIds.map(id => ({ menu_item_id: id, name: names.get(id) || null, price: prices.get(id) || 0 }))
+            }))
+          }));
+          return this.http.post(`${this.apiUrl}/meal-plans/booking/${bookingId}`, { days }).pipe(
+            map(() => ({ success: true, booking_id: bookingId, order_id: orderId }))
+          );
+        }
         const items = orderType === 'event' ? this.eventBooking.menuSelection : this.serviceCart;
         const itemRequests = items.map(item => {
           const isService = orderType === 'service';
@@ -210,8 +233,89 @@ export class BookingService {
     );
   }
 
+  // ---- Meal plan pricing (existing rule: dish price x guests, applied to every meal of every day) ----
+
+  hasMealPlan(): boolean {
+    return !!this.eventBooking.mealPlan?.days?.length;
+  }
+
+  /** Current price of each selected dish (re-priced when a caterer is chosen). */
+  private menuPriceMap(): Map<number, number> {
+    const map = new Map<number, number>();
+    for (const item of this.eventBooking.menuSelection || []) {
+      map.set(Number(item.menu_item_id || item.id), Number(item.price) || 0);
+    }
+    return map;
+  }
+
+  /** menu_item_id -> number of guests served that dish across all days and meals. */
+  getMealPlanServings(): Map<number, number> {
+    const out = new Map<number, number>();
+    for (const day of this.eventBooking.mealPlan?.days || []) {
+      for (const meal of day.meals) {
+        for (const id of meal.itemIds) out.set(id, (out.get(id) || 0) + mealGuests(meal));
+      }
+    }
+    return out;
+  }
+
+  /** Food subtotal for the event booking: works for both the meal plan and the old single-day menu. */
+  getEventMenuTotal(): number {
+    if (this.hasMealPlan()) {
+      const prices = this.menuPriceMap();
+      let total = 0;
+      this.getMealPlanServings().forEach((qty, id) => { total += (prices.get(id) || 0) * qty; });
+      return total;
+    }
+    const perPlate = (this.eventBooking.menuSelection || []).reduce((sum: number, item: any) => sum + (Number(item.price) || 0), 0);
+    return perPlate * (Number(this.eventBooking.totalMembers) || 1);
+  }
+
+  /**
+   * Removes one dish from one meal of the saved plan. A meal left with no dishes is dropped,
+   * then an empty day; dishes no longer used anywhere leave menuSelection. Clears the plan when nothing is left.
+   */
+  removeMealPlanDish(date: string, slotId: number, itemId: number) {
+    const plan = this.eventBooking.mealPlan;
+    if (!plan) return;
+    const days = plan.days
+      .map(d => d.date !== date ? d : {
+        ...d,
+        meals: d.meals
+          .map(m => m.slotId !== slotId ? m : { ...m, itemIds: m.itemIds.filter(id => id !== itemId) })
+          .filter(m => m.itemIds.length > 0)
+      })
+      .filter(d => d.meals.length > 0);
+    if (!days.length) {
+      this.updateEventBooking({ mealPlan: null, menuSelection: [], eventDate: '', totalMembers: 0, vegGuests: 0, nonVegGuests: 0 });
+      return;
+    }
+    const used = new Set(days.flatMap(d => d.meals.flatMap(m => m.itemIds)));
+    const meals = days.flatMap(d => d.meals);
+    this.updateEventBooking({
+      mealPlan: { ...plan, days },
+      menuSelection: (this.eventBooking.menuSelection || []).filter((i: any) => used.has(Number(i.menu_item_id || i.id))),
+      eventDate: days[0].date,
+      totalMembers: Math.max(...meals.map(m => mealGuests(m))),
+      vegGuests: Math.max(...meals.map(m => Number(m.veg) || 0)),
+      nonVegGuests: Math.max(...meals.map(m => Number(m.nonVeg) || 0)),
+    });
+  }
+
+  /** Line items for payment / receipts: one per dish, quantity = servings. */
+  getEventLineItems(): { name: string; price: number; quantity: number }[] {
+    const menu = this.eventBooking.menuSelection || [];
+    if (this.hasMealPlan()) {
+      const servings = this.getMealPlanServings();
+      return menu
+        .filter((m: any) => servings.has(Number(m.menu_item_id || m.id)))
+        .map((m: any) => ({ name: m.item_name || m.name, price: Number(m.price) || 0, quantity: servings.get(Number(m.menu_item_id || m.id)) || 0 }));
+    }
+    return menu.map((m: any) => ({ name: m.item_name || m.name, price: Number(m.price) || 0, quantity: Number(this.eventBooking.totalMembers) || 0 }));
+  }
+
   getTotalAmount(): number {
-    const menuTotal = (this.eventBooking.menuSelection || []).reduce((sum, item) => sum + (item.price * (this.eventBooking.totalMembers || 1)), 0);
+    const menuTotal = this.getEventMenuTotal();
     const serviceTotal = (this.serviceCart || []).reduce((sum, item) => sum + (item.price * item.quantity), 0);
     return menuTotal + serviceTotal;
   }

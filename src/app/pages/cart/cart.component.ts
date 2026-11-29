@@ -90,7 +90,29 @@ export class CartComponent implements OnInit {
 
   /** Food bill before discount: plate price x guests (matches what the payment page charges). */
   get eventTotal(): number {
-    return this.pricePerPlate * (this.guests || 1);
+    // Same rule for both flows: dish price x guests (a meal plan applies it to every meal of every day)
+    return this.bookingService.getEventMenuTotal();
+  }
+
+  /** Multi-day plan from the event planner, if this booking has one. */
+  get mealPlan(): any {
+    return this.eventBooking?.mealPlan?.days?.length ? this.eventBooking.mealPlan : null;
+  }
+
+  get planRange(): string {
+    const days = this.mealPlan?.days || [];
+    if (!days.length) return '';
+    const f = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
+    return days.length === 1 ? f(days[0].date) : `${f(days[0].date)} – ${f(days[days.length - 1].date)}`;
+  }
+
+  /** "₹450 × 120" for one-day menus, "2,400 plates · 9 meals" for meal plans. */
+  get breakdownLabel(): string {
+    const plan = this.mealPlan;
+    if (!plan) return `₹${this.pricePerPlate.toLocaleString('en-IN', { maximumFractionDigits: 2 })} × ${this.guests.toLocaleString('en-IN')} plates`;
+    let plates = 0, meals = 0;
+    plan.days.forEach((d: any) => d.meals.forEach((m: any) => { meals++; plates += (Number(m.veg) || 0) + (Number(m.nonVeg) || 0); }));
+    return `${plates.toLocaleString('en-IN')} plates · ${meals} meals`;
   }
 
   get discountAmount(): number {
@@ -124,6 +146,20 @@ export class CartComponent implements OnInit {
   /** GST, 18%. */
   get gst() {
     return this.taxableTotal * 0.18;
+  }
+
+  /** Figures for the header banner: shown for event bookings only. */
+  get heroStats(): { value: string | number; label: string }[] {
+    const out: { value: string | number; label: string }[] = [];
+    if (!this.hasEventMenu) return out;
+    const plan = this.mealPlan;
+    if (plan) {
+      out.push({ value: plan.days.length, label: 'Days' });
+      out.push({ value: plan.days.reduce((a: number, d: any) => a + d.meals.length, 0), label: 'Meals' });
+    }
+    out.push({ value: (this.eventBooking.menuSelection || []).length, label: 'Dishes' });
+    if (this.grandTotal > 0) out.push({ value: '₹' + Math.round(this.grandTotal).toLocaleString('en-IN'), label: 'Grand total' });
+    return out;
   }
 
   get grandTotal() {
@@ -174,6 +210,16 @@ export class CartComponent implements OnInit {
   deleteFromServiceCart(item: any) {
     this.bookingService.deleteFromServiceCart(item);
     this.refreshCartData();
+  }
+
+  /** x on a dish in the meal plan. Removing a meal's last dish removes that meal (asks first). */
+  removePlanDish(e: { date: string; slotId: number; slotName: string; itemId: number; lastInMeal: boolean }) {
+    if (e.lastInMeal && !confirm(`This is the only dish in ${e.slotName}. Removing it removes ${e.slotName} from that day. Continue?`)) return;
+    this.bookingService.removeMealPlanDish(e.date, e.slotId, e.itemId);
+    this.refreshCartData();
+    this.discount = null;
+    this.upcomingOffers = [];
+    this.loadPricing();
   }
 
   checkout() {

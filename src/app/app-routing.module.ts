@@ -21,13 +21,16 @@ import { PartnerOrdersComponent } from './pages/partner-orders/partner-orders.co
 import { ProfileComponent } from './pages/profile/profile.component';
 import { MessagesComponent } from './pages/messages/messages.component';
 import { LaunchingSoonComponent } from './pages/launching-soon/launching-soon.component';
+import { EventPlannerComponent } from './pages/event-planner/event-planner.component';
 
 const routes: Routes = [
   { path: '', component: LaunchingSoonComponent, pathMatch: 'full' },
   { path: 'launching-soon', component: LaunchingSoonComponent },
   { path: 'home', component: HomeComponent },
   { path: 'login', component: LoginComponent },
-  { path: 'event-details/:id', component: EventDetailsComponent },
+  { path: 'event-details/:id', component: EventPlannerComponent },
+  { path: 'event-planner/:id', component: EventPlannerComponent },
+  { path: 'event-details-classic/:id', component: EventDetailsComponent },
   { path: 'event-details', component: EventDetailsComponent },
   { path: 'service-details/:id', component: ServiceDetailsComponent },
   { path: 'service-details', component: ServiceDetailsComponent },

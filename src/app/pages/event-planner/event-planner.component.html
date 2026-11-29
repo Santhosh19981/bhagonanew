@@ -1,0 +1,565 @@
+<div class="planner" [class.is-mobile]="isMobile">
+
+  <!-- ============ loading / error ============ -->
+  <div *ngIf="isLoading" class="state">
+    <div class="spinner"></div>
+    <p>Preparing your event planner…</p>
+  </div>
+  <div *ngIf="!isLoading && loadError" class="state">
+    <span class="state-icon"><app-micon name="alert" [size]="28"></app-micon></span>
+    <p>{{ loadError }}</p>
+    <button class="btn btn-primary" (click)="load()"><app-micon name="reset" [size]="16"></app-micon> Try again</button>
+  </div>
+
+  <ng-container *ngIf="!isLoading && !loadError">
+    <div class="wrap">
+
+      <!-- ============ event header ============ -->
+      <section class="hero anim-fade-down">
+        <button class="hero-back" (click)="goBack()" aria-label="Back"><app-micon name="arrow-left" [size]="18"></app-micon></button>
+        <div class="hero-main">
+          <span class="eyebrow">Plan your occasion</span>
+          <h1>{{ event?.name }}</h1>
+        </div>
+        <div class="hero-stats">
+          <div><b>{{ plan.days.length || '–' }}</b><span>Days</span></div>
+          <div><b>{{ mealCount || '–' }}</b><span>Meals</span></div>
+          <div><b>{{ totalDishes || '–' }}</b><span>Dishes</span></div>
+          <div class="hide-sm"><b>{{ plan.startDate ? fmtDate(plan.startDate) : '–' }}</b><span>{{ plan.days.length > 1 ? 'Starts' : 'Date' }}</span></div>
+        </div>
+      </section>
+
+      <!-- ============ stepper ============ -->
+      <nav class="stepper" aria-label="Booking steps">
+        <button *ngFor="let s of steps" class="step" (click)="goStep(s.n)"
+          [class.active]="step === s.n" [class.done]="step > s.n" [class.locked]="!canOpen(s.n)">
+          <span class="step-num">
+            <app-micon *ngIf="step > s.n" name="check" [size]="14" [stroke]="3"></app-micon>
+            <ng-container *ngIf="step <= s.n">{{ s.n }}</ng-container>
+          </span>
+          <span class="step-text"><b>{{ s.title }}</b><small>{{ s.hint }}</small></span>
+        </button>
+        <div class="step-bar"><i [style.width.%]="(step - 1) / 3 * 100"></i></div>
+      </nav>
+
+      <!-- =====================================================================
+           STEP 1 · DATES & GUESTS
+           ===================================================================== -->
+      <section *ngIf="step === 1" class="step-body s1">
+        <div *ngIf="returnTo" class="offer-banner anim-fade-up">
+          <app-micon name="sparkles" [size]="20"></app-micon>
+          <div>
+            <b *ngIf="offerGuestsRemaining > 0">Add {{ offerGuestsRemaining }} more guest{{ offerGuestsRemaining > 1 ? 's' : '' }} to unlock the caterer's offer</b>
+            <b *ngIf="offerGuestsRemaining === 0">Offer unlocked. Save to see the updated prices.</b>
+            <span>Target: {{ offerTargetGuests }} guests per meal. The new count is applied to every meal.</span>
+          </div>
+        </div>
+
+        <div class="card cal-card anim-fade-up" [class.shake]="rangeShake">
+          <div class="card-head">
+            <span class="head-icon"><app-micon name="calendar"></app-micon></span>
+            <div>
+              <h2>When is your event?</h2>
+              <p>Tap the first day, then the last day. Up to {{ maxDays }} days.</p>
+            </div>
+          </div>
+
+          <div class="cal-nav">
+            <button class="icon-btn" (click)="shiftMonth(-1)" [disabled]="!canPrevMonth" aria-label="Previous month"><app-micon name="chevron-left" [size]="18"></app-micon></button>
+            <div class="cal-titles"><span *ngFor="let m of calendarMonths; trackBy: trackMonth">{{ m.label }}</span></div>
+            <button class="icon-btn" (click)="shiftMonth(1)" aria-label="Next month"><app-micon name="chevron-right" [size]="18"></app-micon></button>
+          </div>
+
+          <div class="months" (mouseleave)="hoverCell(null)">
+            <div class="month" *ngFor="let m of calendarMonths; trackBy: trackMonth">
+              <div class="month-label-sm">{{ m.label }}</div>
+              <div class="cal-grid">
+                <span class="wd" *ngFor="let w of weekdays">{{ w }}</span>
+                <ng-container *ngFor="let c of m.cells; let ci = index; trackBy: trackCell">
+                  <span *ngIf="c.blank" class="cell blank"></span>
+                  <button *ngIf="!c.blank" class="cell" type="button"
+                    [class.past]="c.past" [class.too-far]="c.tooFar" [class.in-range]="c.inRange" [class.preview]="isPreview(c)"
+                    [class.is-start]="c.isStart" [class.is-end]="c.isEnd" [class.today]="c.iso === iso(today)"
+                    [style.--d]="c.inRange ? c.idx * 28 + 'ms' : '0ms'"
+                    [disabled]="c.past" [attr.title]="c.tooFar ? 'Maximum ' + maxDays + ' days' : null"
+                    (click)="pickDate(c)" (mouseenter)="hoverCell(c)">
+                    <span>{{ c.day }}</span>
+                  </button>
+                </ng-container>
+              </div>
+            </div>
+          </div>
+
+          <div class="range-bar">
+            <div class="range-pill" [class.set]="pickStart">
+              <small>From</small><b>{{ pickStart ? (pickStart | date:'EEE, d MMM') : 'Select' }}</b>
+            </div>
+            <app-micon name="arrow-right" [size]="16" class="range-arrow"></app-micon>
+            <div class="range-pill" [class.set]="pickEnd">
+              <small>To</small><b>{{ pickEnd ? (pickEnd | date:'EEE, d MMM') : 'Select' }}</b>
+            </div>
+            <div class="range-meta">
+              <span class="range-summary" [class.ok]="rangeReady">{{ rangeSummary }}</span>
+              <div class="range-actions">
+                <button *ngIf="pickStart && !pickEnd" class="link" (click)="singleDay()">Just this one day</button>
+                <button *ngIf="pickStart" class="link muted" (click)="clearDates()">Clear</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card guest-card anim-fade-up delay-1">
+          <div class="card-head">
+            <span class="head-icon"><app-micon name="users"></app-micon></span>
+            <div>
+              <h2>How many guests?</h2>
+              <p>Guests at each meal. You can change it for any meal later.</p>
+            </div>
+          </div>
+
+          <div class="counter">
+            <span class="diet-ico veg"><app-micon name="leaf" [size]="18"></app-micon></span>
+            <div class="counter-label"><b>Vegetarian</b><small>Veg guests per meal</small></div>
+            <div class="stepper-input">
+              <button (click)="bumpGuests('veg', -10)" [disabled]="!plan.defaultVeg" aria-label="Fewer veg guests"><app-micon name="minus" [size]="16"></app-micon></button>
+              <input inputmode="numeric" [value]="plan.defaultVeg" (keydown)="onGuestKey($event)" (focus)="selectAll($event)"
+                (input)="setDefaultGuests('veg', $any($event.target).value)" (blur)="$any($event.target).value = plan.defaultVeg" aria-label="Veg guests">
+              <button (click)="bumpGuests('veg', 10)" aria-label="More veg guests"><app-micon name="plus" [size]="16"></app-micon></button>
+            </div>
+          </div>
+
+          <div class="counter">
+            <span class="diet-ico nonveg"><app-micon name="drumstick" [size]="18"></app-micon></span>
+            <div class="counter-label"><b>Non-Vegetarian</b><small>Non-veg guests per meal</small></div>
+            <div class="stepper-input">
+              <button (click)="bumpGuests('nonVeg', -10)" [disabled]="!plan.defaultNonVeg" aria-label="Fewer non-veg guests"><app-micon name="minus" [size]="16"></app-micon></button>
+              <input inputmode="numeric" [value]="plan.defaultNonVeg" (keydown)="onGuestKey($event)" (focus)="selectAll($event)"
+                (input)="setDefaultGuests('nonVeg', $any($event.target).value)" (blur)="$any($event.target).value = plan.defaultNonVeg" aria-label="Non-veg guests">
+              <button (click)="bumpGuests('nonVeg', 10)" aria-label="More non-veg guests"><app-micon name="plus" [size]="16"></app-micon></button>
+            </div>
+          </div>
+
+          <div class="total-row">
+            <span>Total guests per meal</span>
+            <b>{{ defaultTotal | number }}</b>
+          </div>
+          <p *ngIf="guestsError" class="err"><app-micon name="alert" [size]="14"></app-micon> {{ guestsError }}</p>
+          <p *ngIf="customisedMeals > 0" class="hint"><app-micon name="info" [size]="14"></app-micon>
+            {{ customisedMeals }} meal{{ customisedMeals > 1 ? 's have' : ' has' }} a custom guest count and won't change here.</p>
+          <div class="tip">
+            <app-micon name="sparkles" [size]="16"></app-micon>
+            <span>Fewer people at breakfast, more at the reception? Set guests for each meal in the next steps.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           STEP 2 · MEAL PLAN
+           ===================================================================== -->
+      <section *ngIf="step === 2" class="step-body s2">
+        <div class="card anim-fade-up">
+          <div class="card-head">
+            <span class="head-icon"><app-micon name="layers"></app-micon></span>
+            <div>
+              <h2>Pick a meal combo</h2>
+              <p>Applies to all {{ plan.days.length }} day{{ plan.days.length > 1 ? 's' : '' }}. You can change any single day below.</p>
+            </div>
+          </div>
+          <div class="combos">
+            <button *ngFor="let c of combos; let i = index" class="combo" [class.on]="comboActive(c)" (click)="applyCombo(c)"
+              [style.--d]="i * 50 + 'ms'">
+              <span class="combo-check"><app-micon name="check" [size]="12" [stroke]="3"></app-micon></span>
+              <span class="combo-icons">
+                <span *ngFor="let sid of c.slot_ids" class="combo-ico"><app-micon [name]="slot(sid)?.icon" [size]="16"></app-micon></span>
+              </span>
+              <b>{{ c.name }}</b>
+              <small>{{ c.description || '' }}</small>
+            </button>
+          </div>
+          <p *ngIf="!combos.length && slots.length" class="hint">No combos are set up. Pick meals day by day below.</p>
+        </div>
+
+        <div class="card anim-fade-up delay-1">
+          <div class="card-head">
+            <span class="head-icon"><app-micon name="grid"></app-micon></span>
+            <div>
+              <h2>Your meals, day by day</h2>
+              <p>Tap a meal to add or remove it. Leave a day empty if you need no food that day.</p>
+            </div>
+          </div>
+
+          <div *ngIf="!slots.length" class="empty-block">
+            <app-micon name="info" [size]="22"></app-micon>
+            <p>Meals are not available for booking right now. Please check back soon.</p>
+          </div>
+
+          <div class="plan-grid" *ngIf="slots.length" [style.--cols]="slots.length">
+            <div class="plan-head">
+              <span class="ph-day">Day</span>
+              <button *ngFor="let s of slots" class="ph-slot" (click)="toggleSlotAllDays(s.id)" title="Add or remove for every day">
+                <app-micon [name]="s.icon" [size]="18"></app-micon>
+                <b>{{ s.short_name }}</b>
+                <small>{{ timeLabel(s) }}</small>
+                <em>{{ slotCount(s.id) }}/{{ plan.days.length }} days</em>
+              </button>
+              <span class="ph-combo">Combo</span>
+            </div>
+            <div class="plan-row" *ngFor="let d of plan.days; let i = index; trackBy: trackById" [class.empty]="!d.meals.length" [class.menu-open]="comboMenuDay === i" [style.--d]="i * 40 + 'ms'">
+              <div class="pr-day">
+                <b>{{ dayLabel(i) }}</b>
+                <small>{{ dayDate(d) }}</small>
+              </div>
+              <button *ngFor="let s of slots" class="meal-toggle" [class.on]="hasMeal(d, s.id)" (click)="toggleMeal(i, s.id)"
+                [attr.aria-pressed]="hasMeal(d, s.id)">
+                <span class="mt-box"><app-micon [name]="hasMeal(d, s.id) ? 'check' : 'plus'" [size]="16" [stroke]="hasMeal(d, s.id) ? 3 : 2"></app-micon></span>
+                <span class="mt-name">{{ s.short_name }}</span>
+                <span class="mt-guests" *ngIf="hasMeal(d, s.id)">{{ guests(meal(d, s.id)!) }} guests</span>
+              </button>
+              <div class="pr-combo">
+                <button type="button" class="dd-btn" [class.open]="comboMenuDay === i" (click)="toggleComboMenu(i, $event)"
+                  aria-haspopup="listbox" [attr.aria-expanded]="comboMenuDay === i">
+                  <app-micon name="layers" [size]="15"></app-micon>
+                  <span>{{ dayComboLabel(d) }}</span>
+                  <app-micon name="chevron-down" [size]="16" class="dd-chev"></app-micon>
+                </button>
+                <div class="dd-menu" *ngIf="comboMenuDay === i" role="listbox" (click)="$event.stopPropagation()">
+                  <span class="dd-title">Meals for {{ dayLabel(i) }}</span>
+                  <button *ngFor="let c of combos" type="button" class="dd-opt" role="option"
+                    [class.on]="dayComboId(d) === '' + c.id" (click)="chooseDayCombo(i, c)">
+                    <span class="dd-icons"><app-micon *ngFor="let sid of c.slot_ids" [name]="slot(sid)?.icon" [size]="13"></app-micon></span>
+                    <span class="dd-text"><b>{{ c.name }}</b><small>{{ c.description }}</small></span>
+                    <app-micon *ngIf="dayComboId(d) === '' + c.id" name="check" [size]="15" [stroke]="3" class="dd-check"></app-micon>
+                  </button>
+                  <div class="dd-sep"></div>
+                  <button type="button" class="dd-opt danger" (click)="chooseDayCombo(i, null)" [disabled]="!d.meals.length">
+                    <span class="dd-icons"><app-micon name="x" [size]="13"></app-micon></span>
+                    <span class="dd-text"><b>No meals this day</b></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           STEP 3 · CHOOSE DISHES
+           ===================================================================== -->
+      <section *ngIf="step === 3 && day" class="step-body s3">
+        <div class="progress-line anim-fade-up">
+          <div><b>{{ doneMealCount }}</b> of {{ mealCount }} meals ready</div>
+          <div class="pl-bar"><i [style.width.%]="progressPct"></i></div>
+        </div>
+
+        <div class="builder">
+          <!-- days -->
+          <aside class="days-rail anim-fade-right">
+            <span class="rail-title">Your days</span>
+            <div class="days-scroll">
+              <button *ngFor="let d of plan.days; let i = index; trackBy: trackById" class="day-card" (click)="selectDay(i)"
+                [class.active]="i === activeDay" [class.done]="dayDone(d)" [class.off]="!d.meals.length">
+                <span class="dc-top">
+                  <b>{{ dayLabel(i) }}</b>
+                  <span class="dc-status">
+                    <app-micon *ngIf="dayDone(d)" name="check" [size]="12" [stroke]="3"></app-micon>
+                  </span>
+                </span>
+                <small>{{ dayDate(d) }}</small>
+                <span class="dc-meals" *ngIf="d.meals.length; else noMeals">
+                  <i *ngFor="let m of d.meals" [class.ok]="mealDone(m)" [title]="m.slotName">{{ m.slotName }}</i>
+                </span>
+                <ng-template #noMeals><span class="dc-meals"><i class="muted">No catering</i></span></ng-template>
+              </button>
+            </div>
+            <button class="link small hide-sm" (click)="goStep(2)"><app-micon name="edit" [size]="14"></app-micon> Change meal plan</button>
+          </aside>
+
+          <!-- main -->
+          <div class="builder-main">
+            <div *ngIf="copySuggestions.length" class="copy-banner anim-pop">
+              <span class="cb-icon"><app-micon name="repeat" [size]="20"></app-micon></span>
+              <div class="cb-text"><b>Same menu as an earlier day?</b><span>Copy it in one tap, then change anything you like.</span></div>
+              <div class="cb-actions">
+                <button *ngFor="let s of copySuggestions; trackBy: trackByIdx" class="btn btn-primary btn-sm" (click)="copyDay(s.i, [activeDay])">
+                  <app-micon name="copy" [size]="14"></app-micon> Copy {{ dayLabel(s.i) }}
+                </button>
+                <button class="btn btn-ghost btn-sm" (click)="dismissCopyBanner()">Start fresh</button>
+              </div>
+            </div>
+
+            <div class="meal-head">
+              <div>
+                <span class="eyebrow">{{ dayLabel(activeDay) }} · {{ dayDate(day, 'long') }}</span>
+                <h2>{{ activeSlot?.name }}</h2>
+                <span class="meal-time" *ngIf="timeLabel(activeSlot)"><app-micon name="clock" [size]="14"></app-micon> {{ timeLabel(activeSlot) }}</span>
+              </div>
+              <button *ngIf="activeMeal" class="guest-chip" (click)="openGuestEdit(activeDay, activeMeal.slotId)">
+                <app-micon name="users" [size]="16"></app-micon>
+                <span><b>{{ guests(activeMeal) | number }}</b> guests <em>{{ activeMeal.veg }} veg · {{ activeMeal.nonVeg }} non-veg</em></span>
+                <app-micon name="edit" [size]="14"></app-micon>
+              </button>
+            </div>
+
+            <div class="meal-tabs">
+              <button *ngFor="let m of day.meals" class="meal-tab" [class.active]="m.slotId === activeSlotId" [class.done]="mealDone(m)" (click)="selectSlot(m.slotId)">
+                <app-micon [name]="slot(m.slotId)?.icon" [size]="18"></app-micon>
+                <span>{{ m.slotName }}</span>
+                <em>{{ m.itemIds.length }}</em>
+              </button>
+            </div>
+
+            <div class="courses">
+              <button *ngFor="let c of slotCourses; let i = index" class="course" [class.active]="c.id === activeCourseId && !search" (click)="selectCourse(c.id)" [style.--d]="i * 35 + 'ms'">
+                <span class="course-img">
+                  <img *ngIf="!failedImages.has('c' + c.id)" [src]="c.image" (error)="imgFailed('c' + c.id)" alt="" loading="lazy">
+                  <app-micon *ngIf="failedImages.has('c' + c.id)" name="utensils" [size]="22"></app-micon>
+                  <i *ngIf="courseCount(c.id)" class="course-count">{{ courseCount(c.id) }}</i>
+                </span>
+                <span class="course-name">{{ c.name }}</span>
+              </button>
+            </div>
+
+            <div class="filters">
+              <div class="seg">
+                <button [class.on]="diet === 'all'" (click)="setDiet('all')">All</button>
+                <button [class.on]="diet === 'veg'" (click)="setDiet('veg')"><i class="diet-mark veg"></i>Veg</button>
+                <button [class.on]="diet === 'nonveg'" (click)="setDiet('nonveg')"><i class="diet-mark nonveg"></i>Non-veg</button>
+              </div>
+              <label class="search">
+                <app-micon name="search" [size]="16"></app-micon>
+                <input [value]="search" (input)="onSearch($any($event.target).value)" placeholder="Search {{ activeSlot?.short_name }} dishes">
+                <button *ngIf="search" (click)="onSearch('')" aria-label="Clear search"><app-micon name="x" [size]="14"></app-micon></button>
+              </label>
+            </div>
+
+            <div class="dishes">
+              <div *ngFor="let it of visibleItems; let i = index; trackBy: trackById" class="dish" [class.picked]="isPicked(it)" [style.--d]="(i % 12) * 30 + 'ms'" (click)="toggleItem(it)">
+                <div class="dish-img">
+                  <img *ngIf="itemImage(it) && !failedImages.has('i' + itemId(it))" [src]="itemImage(it)" (error)="imgFailed('i' + itemId(it))" alt="" loading="lazy">
+                  <span *ngIf="!itemImage(it) || failedImages.has('i' + itemId(it))" class="dish-ph"><app-micon name="utensils" [size]="26"></app-micon></span>
+                  <span class="picked-badge"><app-micon name="check" [size]="14" [stroke]="3"></app-micon></span>
+                </div>
+                <div class="dish-body">
+                  <div class="dish-title"><i *ngIf="dietOf(it)" class="diet-mark" [class.veg]="dietOf(it) === 'veg'" [class.nonveg]="dietOf(it) === 'nonveg'"></i><b>{{ it.name }}</b></div>
+                  <p>{{ it.description || courseOfItem(it)?.name }}</p>
+                  <button class="dish-btn" (click)="$event.stopPropagation(); toggleItem(it)">
+                    <app-micon [name]="isPicked(it) ? 'check' : 'plus'" [size]="14" [stroke]="isPicked(it) ? 3 : 2"></app-micon>
+                    {{ isPicked(it) ? 'Added' : 'Add' }}
+                  </button>
+                </div>
+              </div>
+              <div *ngIf="!visibleItems.length" class="empty-block wide">
+                <app-micon name="search" [size]="22"></app-micon>
+                <p>{{ search ? 'No dishes match "' + search + '".' : 'No dishes in this group yet.' }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- day cart -->
+          <aside class="day-cart" [class.open]="cartOpen">
+            <div class="cart-backdrop" (click)="cartOpen = false"></div>
+            <div class="cart-panel">
+              <div class="cart-head">
+                <div><span class="eyebrow">{{ dayLabel(activeDay) }} menu</span><b>{{ dayDate(day) }}</b></div>
+                <button class="icon-btn show-sm" (click)="cartOpen = false" aria-label="Close"><app-micon name="x" [size]="18"></app-micon></button>
+              </div>
+              <div class="cart-meals">
+                <div *ngFor="let m of day.meals" class="cart-meal" [class.active]="m.slotId === activeSlotId">
+                  <div class="cm-head" (click)="selectSlot(m.slotId); cartOpen = false">
+                    <app-micon [name]="slot(m.slotId)?.icon" [size]="16"></app-micon>
+                    <b>{{ m.slotName }}</b>
+                    <span>{{ m.itemIds.length }} dish{{ m.itemIds.length === 1 ? '' : 'es' }} · {{ guests(m) }} guests</span>
+                  </div>
+                  <div class="cm-items" *ngIf="m.itemIds.length; else nothing">
+                    <span *ngFor="let id of m.itemIds" class="pill">
+                      {{ item(id)?.name }}
+                      <button (click)="removeDish(activeDay, m.slotId, id)" aria-label="Remove"><app-micon name="x" [size]="12" [stroke]="2.5"></app-micon></button>
+                    </span>
+                  </div>
+                  <ng-template #nothing><p class="cm-empty">Nothing added yet</p></ng-template>
+                </div>
+              </div>
+              <div class="cart-foot">
+                <button class="btn btn-outline btn-block" (click)="openCopy()" [disabled]="!dayDishCount(day)">
+                  <app-micon name="copy" [size]="16"></app-micon> Copy this day's menu to other days
+                </button>
+                <button class="btn btn-primary btn-block" (click)="continueBuilder(); cartOpen = false">
+                  {{ nextTarget.label }} <app-micon name="arrow-right" [size]="16"></app-micon>
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           STEP 4 · REVIEW
+           ===================================================================== -->
+      <section *ngIf="step === 4" class="step-body s4">
+        <div class="stats anim-fade-up">
+          <div class="stat"><app-micon name="calendar" [size]="20"></app-micon><b>{{ plannedDays.length }}</b><span>Days with food</span></div>
+          <div class="stat"><app-micon name="utensils" [size]="20"></app-micon><b>{{ mealCount }}</b><span>Meals</span></div>
+          <div class="stat"><app-micon name="chef-hat" [size]="20"></app-micon><b>{{ totalDishes }}</b><span>Dishes</span></div>
+          <div class="stat"><app-micon name="users" [size]="20"></app-micon><b>{{ totalPlates | number }}</b><span>Plates served</span></div>
+        </div>
+
+        <div *ngIf="incompleteMeals.length" class="warn-banner anim-pop">
+          <app-micon name="alert" [size]="20"></app-micon>
+          <div>
+            <b>{{ incompleteMeals.length }} meal{{ incompleteMeals.length > 1 ? 's need' : ' needs' }} attention</b>
+            <span>
+              <button *ngFor="let x of incompleteMeals; trackBy: trackByMissing" class="link" (click)="jumpTo(x.day, x.slotId)">
+                {{ dayLabel(x.day) }} {{ slot(x.slotId)?.short_name }} ({{ x.reason === 'dishes' ? 'add dishes' : 'add guests' }})
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <div class="review-days">
+          <article *ngFor="let x of plannedDays; let k = index; trackBy: trackByIdx" class="review-day card anim-fade-up" [style.--d]="k * 60 + 'ms'">
+            <header>
+              <div class="rd-date"><b>{{ parse(x.d.date) | date:'d' }}</b><small>{{ parse(x.d.date) | date:'MMM' }}</small></div>
+              <div class="rd-title"><b>{{ dayLabel(x.i) }}</b><small>{{ dayDate(x.d, 'long') }}</small></div>
+              <span class="rd-total">₹{{ dayTotal(x.d) | number:'1.0-0' }}</span>
+            </header>
+            <div class="rd-meals">
+              <div *ngFor="let m of x.d.meals" class="rd-meal" [class.bad]="!mealDone(m)">
+                <div class="rm-head">
+                  <span class="rm-ico"><app-micon [name]="slot(m.slotId)?.icon" [size]="16"></app-micon></span>
+                  <b>{{ m.slotName }}</b>
+                  <button class="guest-mini" (click)="openGuestEdit(x.i, m.slotId)" title="Change guests">
+                    <app-micon name="users" [size]="13"></app-micon> {{ guests(m) }} <app-micon name="edit" [size]="12"></app-micon>
+                  </button>
+                  <button class="link small" (click)="jumpTo(x.i, m.slotId)">{{ m.itemIds.length ? 'Edit' : 'Add dishes' }}</button>
+                </div>
+                <div class="cm-items" *ngIf="m.itemIds.length; else noDish">
+                  <span *ngFor="let id of m.itemIds" class="pill">
+                    <i class="diet-mark" *ngIf="dietOf(item(id))" [class.veg]="dietOf(item(id)) === 'veg'" [class.nonveg]="dietOf(item(id)) === 'nonveg'"></i>
+                    {{ item(id)?.name }}
+                    <button (click)="removeDish(x.i, m.slotId, id)" aria-label="Remove"><app-micon name="x" [size]="12" [stroke]="2.5"></app-micon></button>
+                  </span>
+                </div>
+                <ng-template #noDish><p class="cm-empty">No dishes yet</p></ng-template>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="estimate card anim-fade-up">
+          <div>
+            <span class="eyebrow">Estimated food cost</span>
+            <b>₹{{ planTotal | number:'1.0-0' }}</b>
+            <small>Each dish is priced per guest at every meal. The final price depends on the caterer you choose next.</small>
+          </div>
+          <button class="btn btn-primary btn-lg" (click)="finish()" [disabled]="!planComplete">
+            Continue to booking <app-micon name="arrow-right" [size]="18"></app-micon>
+          </button>
+        </div>
+      </section>
+
+      <!-- ============ footer actions (steps 1, 2) ============ -->
+      <div class="actions" *ngIf="step === 1 || step === 2">
+        <button class="btn btn-ghost" (click)="goBack()"><app-micon name="arrow-left" [size]="16"></app-micon> Back</button>
+        <ng-container *ngIf="step === 1">
+          <button *ngIf="!returnTo" class="btn btn-primary btn-lg" [disabled]="!step1Valid" (click)="goStep(2)">
+            Next: choose meals <app-micon name="arrow-right" [size]="18"></app-micon>
+          </button>
+          <button *ngIf="returnTo" class="btn btn-primary btn-lg" [disabled]="!step1Valid || !planComplete" (click)="finish()">
+            Update guests & see prices <app-micon name="arrow-right" [size]="18"></app-micon>
+          </button>
+        </ng-container>
+        <button *ngIf="step === 2" class="btn btn-primary btn-lg" [disabled]="!step2Valid" (click)="goStep(3)">
+          Next: choose dishes <app-micon name="arrow-right" [size]="18"></app-micon>
+        </button>
+      </div>
+    </div>
+
+    <!-- mobile bottom bar for the dish step -->
+    <div class="mobile-bar" *ngIf="step === 3 && day && isMobile">
+      <button class="mb-cart" (click)="cartOpen = true">
+        <app-micon name="bag" [size]="18"></app-micon>
+        <span><b>{{ dayDishCount(day) }}</b> dishes · {{ dayLabel(activeDay) }}</span>
+      </button>
+      <button class="btn btn-primary" (click)="continueBuilder()">{{ nextTarget.label }} <app-micon name="arrow-right" [size]="16"></app-micon></button>
+    </div>
+  </ng-container>
+
+  <!-- ============ copy modal ============ -->
+  <div class="modal" *ngIf="copyOpen" (click)="copyOpen = false">
+    <div class="modal-box anim-pop" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <span class="head-icon"><app-micon name="copy"></app-micon></span>
+        <div><h3>Copy {{ dayLabel(activeDay) }} menu</h3><p>Dishes are copied meal by meal (Tiffin to Tiffin, Dinner to Dinner). You can still edit every day afterwards.</p></div>
+        <button class="icon-btn" (click)="copyOpen = false" aria-label="Close"><app-micon name="x" [size]="18"></app-micon></button>
+      </div>
+      <div class="copy-list">
+        <label *ngFor="let x of copyCandidates; trackBy: trackByIdx" class="copy-row" [class.on]="copyTargets.has(x.i)">
+          <input type="checkbox" [checked]="copyTargets.has(x.i)" (change)="toggleCopyTarget(x.i)">
+          <span class="cr-box"><app-micon name="check" [size]="12" [stroke]="3"></app-micon></span>
+          <span class="cr-text"><b>{{ dayLabel(x.i) }} · {{ dayDate(x.d) }}</b><small>{{ copyPreview(x.d) }}</small></span>
+          <em *ngIf="willReplace(x.d)" class="replace-tag">Replaces dishes</em>
+        </label>
+        <p *ngIf="!copyCandidates.length" class="hint">There are no other days with meals to copy into.</p>
+      </div>
+      <label class="toggle-line">
+        <input type="checkbox" [(ngModel)]="copyAddMissing">
+        <span>Also add meals those days don't have yet</span>
+      </label>
+      <div class="modal-foot">
+        <button class="link" (click)="selectAllCopy()">Select all</button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" (click)="copyOpen = false">Cancel</button>
+        <button class="btn btn-primary" (click)="confirmCopy()" [disabled]="!copyTargets.size">Copy to {{ copyTargets.size }} day{{ copyTargets.size === 1 ? '' : 's' }}</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ guests per meal modal ============ -->
+  <div class="modal" *ngIf="guestEdit as g" (click)="guestEdit = null">
+    <div class="modal-box sm anim-pop" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <span class="head-icon"><app-micon name="users"></app-micon></span>
+        <div><h3>Guests for {{ slot(g.slotId)?.short_name }}</h3><p>{{ dayLabel(g.day) }} · {{ dayDate(plan.days[g.day]) }}</p></div>
+        <button class="icon-btn" (click)="guestEdit = null" aria-label="Close"><app-micon name="x" [size]="18"></app-micon></button>
+      </div>
+      <div class="counter">
+        <span class="diet-ico veg"><app-micon name="leaf" [size]="18"></app-micon></span>
+        <div class="counter-label"><b>Vegetarian</b></div>
+        <div class="stepper-input">
+          <button (click)="g.veg = Math.max(0, (+g.veg || 0) - 10)"><app-micon name="minus" [size]="16"></app-micon></button>
+          <input inputmode="numeric" [(ngModel)]="g.veg" (keydown)="onGuestKey($event)" (focus)="selectAll($event)">
+          <button (click)="g.veg = (+g.veg || 0) + 10"><app-micon name="plus" [size]="16"></app-micon></button>
+        </div>
+      </div>
+      <div class="counter">
+        <span class="diet-ico nonveg"><app-micon name="drumstick" [size]="18"></app-micon></span>
+        <div class="counter-label"><b>Non-Vegetarian</b></div>
+        <div class="stepper-input">
+          <button (click)="g.nonVeg = Math.max(0, (+g.nonVeg || 0) - 10)"><app-micon name="minus" [size]="16"></app-micon></button>
+          <input inputmode="numeric" [(ngModel)]="g.nonVeg" (keydown)="onGuestKey($event)" (focus)="selectAll($event)">
+          <button (click)="g.nonVeg = (+g.nonVeg || 0) + 10"><app-micon name="plus" [size]="16"></app-micon></button>
+        </div>
+      </div>
+      <div class="total-row"><span>Total</span><b>{{ (+g.veg || 0) + (+g.nonVeg || 0) | number }}</b></div>
+      <div class="scope">
+        <span>Apply to</span>
+        <div class="seg full">
+          <button [class.on]="g.scope === 'meal'" (click)="g.scope = 'meal'">This meal</button>
+          <button [class.on]="g.scope === 'slot'" (click)="g.scope = 'slot'">All {{ slot(g.slotId)?.short_name }}</button>
+          <button [class.on]="g.scope === 'all'" (click)="g.scope = 'all'">Every meal</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" (click)="guestEdit = null">Cancel</button>
+        <button class="btn btn-primary" (click)="saveGuestEdit()">Save guests</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ toast ============ -->
+  <div class="toast" *ngIf="toast" [class.warn]="toast.tone === 'warn'" [class.ok]="toast.tone === 'ok'">
+    <app-micon [name]="toast.tone === 'warn' ? 'alert' : toast.tone === 'ok' ? 'check' : 'info'" [size]="16"></app-micon>
+    {{ toast.text }}
+  </div>
+</div>

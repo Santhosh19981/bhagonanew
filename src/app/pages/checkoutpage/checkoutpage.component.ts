@@ -86,9 +86,32 @@ export class CheckoutpageComponent implements OnInit, OnDestroy {
 
   get eventTotal() {
     if (!this.eventBooking?.menuSelection) return 0;
-    // Plate price x guests, matching what the payment page charges
-    const guests = Number(this.eventBooking.totalMembers) || 1;
-    return this.eventBooking.menuSelection.reduce((sum: number, item: any) => sum + (Number(item.price) || 0) * guests, 0);
+    // Dish price x guests (every meal of every day for a meal plan), matching what the payment page charges
+    return this.bookingService.getEventMenuTotal();
+  }
+
+  get mealPlan(): any {
+    return this.eventBooking?.mealPlan?.days?.length ? this.eventBooking.mealPlan : null;
+  }
+
+  get planDates(): string {
+    const d = this.mealPlan?.days || [];
+    const f = (s: string) => { const [y, m, dd] = s.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
+    return d.length ? (d.length === 1 ? f(d[0].date) : `${f(d[0].date)} – ${f(d[d.length - 1].date)}`) : '';
+  }
+
+  /** Figures for the header banner: shown for event bookings only. */
+  get heroStats(): { value: string | number; label: string }[] {
+    const out: { value: string | number; label: string }[] = [];
+    if (this.activeTab !== 'event' || !this.eventBooking?.menuSelection?.length) return out;
+    const plan = this.mealPlan;
+    if (this.activeTab === 'event' && plan) {
+      out.push({ value: plan.days.length, label: 'Days' });
+      out.push({ value: plan.days.reduce((a: number, d: any) => a + d.meals.length, 0), label: 'Meals' });
+    }
+    if (this.activeTab === 'event' && this.eventBooking?.totalMembers) out.push({ value: this.eventBooking.totalMembers, label: 'Guests' });
+    if (this.totalValue > 0) out.push({ value: '₹' + Math.round(this.totalValue * 1.23).toLocaleString('en-IN'), label: 'To pay' });
+    return out;
   }
 
   get serviceTotal() {

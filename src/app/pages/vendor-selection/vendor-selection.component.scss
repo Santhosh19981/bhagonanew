@@ -1,0 +1,47 @@
+/* Header banner: same look as the event planner's */
+@keyframes vsDown { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+
+.vs-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 22px;
+  padding: 16px 20px 16px 72px;
+  border-radius: 20px;
+  color: #fff;
+  background:
+    radial-gradient(120% 140% at 85% 0%, rgba(232, 127, 44, .28) 0%, rgba(232, 127, 44, 0) 55%),
+    linear-gradient(105deg, #1c0d06 0%, #2e1509 45%, #4a2010 80%, #5e2a12 100%);
+  box-shadow: 0 1px 2px rgba(29, 22, 17, .04), 0 8px 24px rgba(29, 22, 17, .08);
+  font-family: 'Outfit', sans-serif;
+  animation: vsDown .5s cubic-bezier(.22, 1, .36, 1) both;
+}
+.vs-hero-back {
+  position: absolute; top: 50%; left: 18px; margin-top: -19px;
+  width: 38px; height: 38px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .12);
+  color: #fff; display: grid; place-items: center; transition: background .2s;
+}
+.vs-hero-back:hover { background: rgba(255, 255, 255, .22); }
+.vs-hero-main { min-width: 0; }
+.vs-eyebrow { display: block; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ffc89a; }
+.vs-hero h1 { margin: 2px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.vs-hero p { margin: 4px 0 0; font-size: 13px; color: rgba(255, 255, 255, .7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-hero-stats { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.vs-hero-stats div {
+  min-width: 70px; padding: 7px 14px; border-radius: 12px;
+  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .16); backdrop-filter: blur(6px);
+}
+.vs-hero-stats b { display: block; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.vs-hero-stats span { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+
+@media (max-width: 900px) {
+  .vs-hero { flex-direction: column; align-items: stretch; gap: 12px; padding: 60px 16px 16px; }
+  .vs-hero-back { top: 16px; margin-top: 0; left: 16px; }
+  .vs-hero h1 { font-size: 22px; }
+  .vs-hero p { white-space: normal; }
+  .vs-hero-stats { margin-left: 0; justify-content: flex-start; }
+  .vs-hero-stats div { flex: 1; min-width: 0; }
+}

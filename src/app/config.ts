@@ -9,7 +9,13 @@ export function resolveApiUrl(): string {
       return 'https://api.bhagona.in';
     }
 
-    // 2. Localhost or QA environment -> QA Database
+    // 2. Local dev server -> local backend (only the dev environment.ts sets localApiUrl)
+    const localApi = (environment as any).localApiUrl;
+    if (localApi && (hostname === 'localhost' || hostname === '127.0.0.1')) {
+      return localApi;
+    }
+
+    // 3. Localhost or QA environment -> QA Database
     if (
       hostname === 'localhost' ||
       hostname === '127.0.0.1' ||

@@ -131,9 +131,8 @@ export class PaymentPageComponent implements OnInit, OnDestroy {
 
   calculateBreakdown() {
     if (this.orderType === 'event') {
-      const booking: any = this.bookingService.getEventBooking();
-      this.subtotal = (booking.menuSelection || []).reduce((sum: number, item: any) => 
-        sum + (Number(item.price) * (Number(booking.totalMembers) || 1)), 0);
+      // Dish price x guests (for a meal plan: every meal of every day)
+      this.subtotal = this.bookingService.getEventMenuTotal();
     } else {
       const cart = this.bookingService.getServiceCart();
       this.subtotal = cart.reduce((acc, curr) => acc + (Number(curr.price) * Number(curr.quantity)), 0);
@@ -155,11 +154,8 @@ export class PaymentPageComponent implements OnInit, OnDestroy {
     const cart = this.bookingService.getServiceCart();
     
     if (this.orderType === 'event') {
-      this.bookingItems = booking.menuSelection.map((m: any) => ({
-        name: m.item_name || m.name,
-        price: m.price,
-        quantity: booking.totalMembers
-      }));
+      // One line per dish; quantity = guests served (all days and meals for a meal plan)
+      this.bookingItems = this.bookingService.getEventLineItems();
     } else {
       this.bookingItems = cart.map(c => ({
         name: c.name || c.service_name,

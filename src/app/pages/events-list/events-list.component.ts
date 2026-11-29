@@ -10,6 +10,15 @@ import { ApiService } from '../../services/api.service';
 export class EventsListComponent implements OnInit {
     events: any[] = [];
     isLoading: boolean = true;
+    query: string = '';
+
+    /** Events matching the search box (name or description). */
+    get filteredEvents() {
+        const q = this.query.trim().toLowerCase();
+        return q ? this.events.filter(e => `${e.name} ${e.description || ''}`.toLowerCase().includes(q)) : this.events;
+    }
+
+    trackById(_: number, e: any) { return e.event_id; }
 
     constructor(
         private location: Location,

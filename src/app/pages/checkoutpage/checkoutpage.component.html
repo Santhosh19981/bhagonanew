@@ -1,25 +1,12 @@
 <!-- src/app/pages/checkoutpage/checkoutpage.component.html -->
 <ng-container *ngIf="!isMobile; else mobileLayout">
   <div
-      class="min-h-screen bg-repeat bg-center bg-[url('https://augest.wpbingosite.com/wp-content/uploads/2024/09/back-17.jpg')] pt-6 pb-8 px-4">
-      <div class="max-w-6xl mx-auto">
-          <!-- Back Button -->
-          <button (click)="goBack()"
-              class="mb-6 flex items-center gap-1.5 text-gray-500 hover:text-[#e87f2c] transition-colors font-bold uppercase text-[9px] tracking-widest group">
-              <svg xmlns="http://www.w3.org/2000/svg"
-                  class="h-3 w-3 transform group-hover:-translate-x-1 transition-transform" fill="none"
-                  viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7" />
-              </svg>
-              Back
-          </button>
-          <div class="text-center mb-10" data-aos="fade-down">
-              <h1 class="text-3xl font-bold text-gray-900 main-font mb-2">Final <span class="text-[#e87f2c]">Review</span>
-              </h1>
-              <p class="text-sm text-gray-500 font-medium">Review your selections and booking summary.</p>
-          </div>
+      class="min-h-screen bg-repeat bg-center bg-[url('https://augest.wpbingosite.com/wp-content/uploads/2024/09/back-17.jpg')] pt-4 pb-8 px-4 lg:px-12">
+      <div class="max-w-[1440px] mx-auto">
+          <app-page-hero eyebrow="Checkout" title="Final" highlight="Review"
+              subtitle="Review your selections and booking summary." [stats]="heroStats" (back)="goBack()"></app-page-hero>
 
-          <div class="grid lg:grid-cols-12 gap-8">
+          <div class="grid lg:grid-cols-12 gap-6">
               <!-- Left: Order Details & Form -->
               <div class="lg:col-span-8 space-y-6">
                   <!-- Error Message -->
@@ -123,7 +110,7 @@
                           <div class="grid grid-cols-2 sm:grid-cols-4 gap-6">
                               <div class="space-y-1">
                                   <p class="text-[8px] text-gray-400 font-bold uppercase tracking-widest">Date</p>
-                                  <p class="text-sm font-black text-gray-800">{{eventBooking.eventDate || 'N/A'}}</p>
+                                  <p class="text-sm font-black text-gray-800">{{ mealPlan ? planDates : (eventBooking.eventDate || 'N/A') }}</p>
                               </div>
                               <div class="space-y-1">
                                   <p class="text-[8px] text-gray-400 font-bold uppercase tracking-widest">Guests</p>
@@ -143,9 +130,10 @@
                       <!-- Selected Menu -->
                       <div class="bg-white/90 backdrop-blur-xl rounded-2xl md:rounded-[2rem] p-4 md:p-6 shadow-lg border border-white/50"
                           data-aos="fade-right" data-aos-delay="100">
-                          <h2 class="text-xl font-bold text-gray-900 main-font mb-6">Menu Selection</h2>
+                          <h2 class="text-xl font-bold text-gray-900 main-font mb-6">{{ mealPlan ? 'Meal Plan' : 'Menu Selection' }}</h2>
+                          <app-meal-plan-summary *ngIf="mealPlan" [plan]="mealPlan" [items]="eventBooking.menuSelection" [editLink]="['/event-planner', eventBooking.eventId]"></app-meal-plan-summary>
                           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                              <div *ngFor="let item of eventBooking.menuSelection"
+                              <div *ngFor="let item of (mealPlan ? [] : eventBooking.menuSelection)"
                                   class="flex items-center gap-4 p-3 bg-gray-50/50 rounded-xl border border-gray-100 group">
                                   <img [src]="item.image_url"
                                       class="w-12 h-12 rounded-lg object-cover shadow-sm group-hover:scale-105 transition-transform">
@@ -431,7 +419,7 @@
           </div>
           <div>
             <span class="text-[7px] text-gray-400 font-bold uppercase block leading-none">Date</span>
-            <span class="text-xs font-bold text-gray-700 leading-none mt-1.5 block">{{ eventBooking.eventDate || 'N/A' }}</span>
+            <span class="text-xs font-bold text-gray-700 leading-none mt-1.5 block">{{ mealPlan ? planDates : (eventBooking.eventDate || 'N/A') }}</span>
           </div>
           <div>
             <span class="text-[7px] text-gray-400 font-bold uppercase block leading-none">Total Members</span>
@@ -451,7 +439,8 @@
           Culinary Selections
         </h3>
 
-        <div class="space-y-2">
+        <app-meal-plan-summary *ngIf="mealPlan" [plan]="mealPlan" [items]="eventBooking.menuSelection" [editLink]="['/event-planner', eventBooking.eventId]" [compact]="true"></app-meal-plan-summary>
+        <div class="space-y-2" *ngIf="!mealPlan">
           <div *ngFor="let item of eventBooking.menuSelection" class="flex justify-between items-center">
             <span class="text-xs font-bold text-gray-700 truncate pr-4">{{ item.name }}</span>
             <span class="text-[10px] font-black text-gray-400 shrink-0">{{ item.quantity || 1 }} x ₹{{ item.price }}</span>

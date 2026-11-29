@@ -122,12 +122,35 @@ export class ApiService {
     }
 
     /** Vendors for a service. With menuItemIds (catering), each vendor also gets `menu_pricing` for that menu. */
-    getVendorsByServiceId(serviceId: string, menuItemIds: number[] = [], guestCount: number = 0): Observable<any> {
+    getVendorsByServiceId(serviceId: string, menuItemIds: number[] = [], guestCount: number = 0, servings: Map<number, number> | null = null): Observable<any> {
         const params: any = { service_id: serviceId };
         if (menuItemIds.length) params.menu_item_ids = menuItemIds.join(',');
         // With a guest count each vendor also gets `pricing_summary` (total, discount, upcoming offers)
         if (menuItemIds.length && guestCount > 0) params.guest_count = guestCount;
+        // Multi-day meal plan: price every dish by how many guests it serves across all days and meals
+        if (menuItemIds.length && servings && servings.size) {
+            params.servings = [...servings.entries()].map(([id, qty]) => `${id}:${qty}`).join(',');
+        }
         return this.http.get(`${this.baseUrl}/customer/partners/vendors`, { params });
+    }
+
+    // ---- Multi-day meal plans ----
+
+    /** Meal slots, combos and dish groups configured by the admin. */
+    getMealPlanCatalog(): Observable<any> {
+        return this.http.get(`${this.baseUrl}/meal-plans/catalog`).pipe(
+            timeout(20000),
+            retry({ count: 2, delay: (_err, attempt) => timer(attempt * 1000) })
+        );
+    }
+
+    /** Saves the whole day-by-day plan for a booking in one request. */
+    saveBookingMealPlan(bookingId: number, days: any[]): Observable<any> {
+        return this.http.post(`${this.baseUrl}/meal-plans/booking/${bookingId}`, { days });
+    }
+
+    getBookingMealPlan(bookingId: number): Observable<any> {
+        return this.http.get(`${this.baseUrl}/meal-plans/booking/${bookingId}`);
     }
 
     getBanners(vendorId?: any, serviceId?: any): Observable<any> {

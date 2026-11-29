@@ -108,6 +108,25 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
     return [...new Set(menu.map((m: any) => Number(m.menu_item_id || m.id)).filter((n: number) => Number.isInteger(n) && n > 0))] as number[];
   }
 
+  /** Multi-day plan figures for the header banner (0 when the booking has no meal plan). */
+  get planDays(): number {
+    return this.isCateringFlow ? (this.bookingService.getEventBooking().mealPlan?.days?.length || 0) : 0;
+  }
+
+  get planMeals(): number {
+    const days = this.isCateringFlow ? this.bookingService.getEventBooking().mealPlan?.days || [] : [];
+    return days.reduce((a: number, d: any) => a + d.meals.length, 0);
+  }
+
+  get heroSubtitle(): string {
+    if (!this.isCateringFlow) return this.selectedService?.name ? 'Pick a partner to see their items and prices' : '';
+    const b: any = this.bookingService.getEventBooking();
+    const days = b.mealPlan?.days || [];
+    const f = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
+    const when = days.length ? (days.length > 1 ? `${f(days[0].date)} – ${f(days[days.length - 1].date)}` : f(days[0].date)) : (b.eventDate ? f(b.eventDate) : '');
+    return [b.eventName, when, this.selectedMenuCount ? 'Prices for your selected menu' : ''].filter(Boolean).join(' · ');
+  }
+
   get selectedMenuCount(): number {
     return this.selectedMenuIds.length;
   }
@@ -135,7 +154,8 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
 
   fetchVendors(serviceId: string) {
     this.isLoading = true;
-    this.apiService.getVendorsByServiceId(serviceId, this.selectedMenuIds, this.guestCount).subscribe({
+    this.apiService.getVendorsByServiceId(serviceId, this.selectedMenuIds, this.guestCount,
+      this.isCateringFlow && this.bookingService.hasMealPlan() ? this.bookingService.getMealPlanServings() : null).subscribe({
       next: (res: any) => {
         this.isLoading = false;
         if (res.status === true) {
@@ -152,6 +172,8 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
               pricePerPlate: pricing ? pricing.per_plate_total : null,
               // A vendor who doesn't offer every selected dish can't take this order
               offersFullMenu: !pricing || (pricing.missing || []).length === 0,
+              // Vendor hasn't mapped any menu items yet (Admin > My Services > Items & Prices)
+              menuNotSetUp: !!pricing && pricing.configured === false,
               cuisine: v.cookingstyle || 'Multicuisine',
               level: v.level || 'Premium',
               rating: v.rating || '4.5'
@@ -224,7 +246,7 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
       const menu = booking.menuSelection || [];
       if (!menu.length) {
         this.bookingService.updateEventBooking({ selectedVendor: this.primaryVendor });
-        this.router.navigate(['/menu-selection']);
+        this.router.navigate(booking.eventId ? ['/event-planner', booking.eventId] : ['/events']);
         return;
       }
       const priceById = new Map<number, number>(
