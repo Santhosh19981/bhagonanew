@@ -1,463 +1,187 @@
-<div
-    class="min-h-screen bg-repeat bg-center bg-[url('https://augest.wpbingosite.com/wp-content/uploads/2024/09/back-17.jpg')] pt-6 pb-8 px-4 relative">
+<!-- src/app/pages/service-details/service-details.component.html -->
+<!-- Service order, step 1: pick items & quantities (same workflow as the catering menu). -->
 
-    <!-- Loader Overlay -->
-    <div *ngIf="isLoading"
-        class="absolute inset-0 bg-white/60 backdrop-blur-sm z-50 flex flex-col items-center justify-center">
-        <div class="loader-container">
-            <div class="bhagona-loader"></div>
-            <div class="loader-ring"></div>
-        </div>
-        <p class="mt-4 text-[#e87f2c] font-black uppercase text-[10px] tracking-[0.4em] animate-pulse">Loading
-            Details...</p>
+<!-- Quantity stepper, shared by desktop and mobile -->
+<ng-template #stepper let-item>
+  <div *ngIf="getQuantity(item) === 0">
+    <button (click)="addToCart(item)" class="sd-add"><i class="bi bi-plus-lg"></i> Add</button>
+  </div>
+  <div *ngIf="getQuantity(item) > 0" class="sd-stepper">
+    <button (click)="removeFromCart(item)" aria-label="Decrease"><i class="bi bi-dash-lg"></i></button>
+    <input type="number" min="0" max="10000" [ngModel]="getQuantity(item)" (change)="setQuantity(item, $any($event.target).value)" aria-label="Quantity">
+    <button (click)="addToCart(item)" aria-label="Increase"><i class="bi bi-plus-lg"></i></button>
+  </div>
+</ng-template>
+
+<div class="sd-page" [class.sd-mobile]="isMobile">
+  <!-- Loader -->
+  <div *ngIf="isLoading" class="sd-loading">
+    <div class="loader-container">
+      <div class="bhagona-loader"></div>
+      <div class="loader-ring"></div>
+    </div>
+    <p>Loading items...</p>
+  </div>
+
+  <!-- Error -->
+  <div *ngIf="!isLoading && loadError" class="sd-wrap">
+    <div class="sd-empty">
+      <i class="bi bi-cloud-slash"></i>
+      <p class="sd-empty-title">We couldn't load this service</p>
+      <div class="flex gap-3 justify-center mt-5">
+        <button (click)="goBack()" class="sd-btn-ghost">Go back</button>
+        <button (click)="fetchService()" class="sd-btn">Try again</button>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="!isLoading && !loadError && selectedService" class="sd-wrap">
+    <!-- Header banner (same style as partners / chefs) -->
+    <section class="vs-hero">
+      <button class="vs-hero-back" (click)="goBack()" aria-label="Back">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 12H5m7 7-7-7 7-7" /></svg>
+      </button>
+      <div *ngIf="selectedService.image_data" class="sd-hero-img"><img [src]="selectedService.image_data" [alt]="serviceName"></div>
+      <div class="vs-hero-main">
+        <span class="vs-eyebrow">Pick your items</span>
+        <h1>{{ serviceName }}</h1>
+        <p>{{ selectedService.description || 'Choose items and quantities, then compare partner prices and offers.' }}</p>
+      </div>
+      <div class="vs-hero-stats">
+        <div><b>{{ items.length }}</b><span>Items</span></div>
+        <div><b>{{ totalItems }}</b><span>In cart</span></div>
+      </div>
+    </section>
+
+    <!-- Steps: one slim line -->
+    <ol class="sd-steps" aria-label="Booking steps">
+      <li class="sd-step-on"><span>1</span>Pick items</li>
+      <li class="sd-step-line" aria-hidden="true"></li>
+      <li><span>2</span>Compare partners</li>
+      <li class="sd-step-line" aria-hidden="true"></li>
+      <li><span>3</span>Review &amp; pay</li>
+    </ol>
+
+    <!-- Notices -->
+    <div *ngIf="partnerResetNotice" class="sd-notice">
+      <i class="bi bi-arrow-repeat"></i>
+      <p>Your items changed, so partner prices will be refreshed. Compare partners again to continue.</p>
+      <button (click)="partnerResetNotice = false" aria-label="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div *ngIf="partner && currentCart.length" class="sd-notice sd-notice-ok">
+      <i class="bi bi-patch-check-fill"></i>
+      <p>Priced by <b>{{ partner.businessname || partner.name }}</b>. Change items to get a fresh quote, or continue to your cart.</p>
     </div>
 
-    <div *ngIf="!isLoading && selectedService" class="max-w-7xl mx-auto">
-        <!-- Back Button -->
-        <button (click)="goBack()"
-            class="py-6 flex items-center gap-1.5 text-gray-400 hover:text-[#e87f2c] transition-colors font-bold uppercase text-[9px] tracking-widest group">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                class="h-3 w-3 transform group-hover:-translate-x-1 transition-transform" fill="none"
-                viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to Services
-        </button>
+    <div class="sd-layout">
+    <!-- Service cart (desktop sidebar) -->
+    <aside class="sd-cart" aria-label="Service cart">
+      <div class="sd-cart-head">
+        <i class="bi bi-bag"></i>
+        <h2>Service Cart</h2>
+        <span *ngIf="currentCart.length" class="sd-cart-count">{{ currentCart.length }}</span>
+      </div>
 
-        <!-- Event Context (If available) - More compact -->
-        <div *ngIf="bookingData?.eventId && bookingData?.eventDate && !fromServiceFlow" class="mb-8"
-            data-aos="fade-down">
-            <div
-            class="bg-white/95 backdrop-blur-xl rounded-3xl md:rounded-[4rem] overflow-hidden shadow-2xl border border-white/50 grid grid-cols-1 lg:grid-cols-2">
-                <div class="flex items-center gap-4 p-6 md:p-10">
-                    <div
-                        class="w-12 h-12 bg-orange-50 rounded-xl flex items-center justify-center text-[#e87f2c] shrink-0">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                    </div>
-                    <div>
-                        <p class="text-[8px] text-gray-400 font-black uppercase tracking-[0.2em] mb-0.5">Scheduled Event
-                        </p>
-                        <h2 class="text-base font-bold text-gray-800">Event on {{bookingData.eventDate}}</h2>
-                        <div class="flex items-center gap-2 mt-1">
-                            <span
-                                class="text-[10px] font-bold text-orange-600 bg-orange-50/50 px-2.5 py-0.5 rounded-lg border border-orange-100">Veg:
-                                {{bookingData.vegGuests}}</span>
-                            <span
-                                class="text-[10px] font-bold text-red-600 bg-red-50/50 px-2.5 py-0.5 rounded-lg border border-red-100">Non-Veg:
-                                {{bookingData.nonVegGuests}}</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="p-6 md:p-10 bg-gray-50 flex items-center justify-end text-right border-t lg:border-t-0 lg:border-l border-gray-100">
-                    <div>
-                        <p class="text-[8px] text-gray-400 font-black uppercase tracking-[0.2em] mb-0.5">Total Guests</p>
-                        <p class="text-3xl font-black text-gray-800 leading-none">{{bookingData.totalMembers}}</p>
-                    </div>
-                </div>
-            </div>
+      <div class="sd-cart-list">
+        <p *ngIf="!currentCart.length" class="sd-cart-empty">Cart is empty</p>
+        <div *ngFor="let line of currentCart" class="sd-cart-line">
+          <div class="sd-cart-thumb">
+            <img *ngIf="line.image" [src]="line.image" [alt]="line.name">
+            <i *ngIf="!line.image" class="bi bi-box-seam"></i>
+          </div>
+          <div class="sd-cart-info">
+            <b>{{ line.name }}</b>
+            <span>{{ line.quantity }}{{ line.unit ? ' ' + line.unit : '' }}<ng-container *ngIf="(line.base_price ?? line.price) > 0"> · ₹{{ (line.base_price ?? line.price) * line.quantity | number:'1.0-2' }}</ng-container></span>
+          </div>
+          <div class="sd-cart-step">
+            <button (click)="removeFromCart(line)" aria-label="Decrease"><i class="bi bi-dash"></i></button>
+            <button (click)="addToCart(line)" aria-label="Increase"><i class="bi bi-plus"></i></button>
+          </div>
         </div>
+      </div>
 
-        <!-- PREMIUM MERGED HERO SECTION -->
-        <div class="relative mb-6 rounded-3xl md:rounded-[2.5rem] overflow-hidden shadow-xl group border-[4px] border-white backdrop-blur-sm bg-slate-900" data-aos="zoom-in">
-            <!-- Hero Content Layer (Banners or Service Image) -->
-            <div class="relative h-[380px] sm:h-[480px] w-full">
-                <!-- If Banners Exist: Slider Background -->
-                <ng-container *ngIf="banners.length > 0">
-                    <div *ngFor="let banner of banners; let i = index"
-                        class="absolute inset-0 transition-all duration-1000 ease-in-out"
-                        [class.opacity-100]="i === currentBannerIndex"
-                        [class.opacity-0]="i !== currentBannerIndex"
-                        [class.z-10]="i === currentBannerIndex"
-                        [class.scale-105]="i === currentBannerIndex">
-                        <img [src]="banner.image_url" class="absolute inset-0 w-full h-full object-cover">
-                        <!-- Dark Gradient Overlay for Readability -->
-                        <div class="absolute inset-0 bg-gradient-to-tr from-black/80 via-black/40 to-transparent"></div>
-                        
-                        <!-- Banner Text Integration (Top-Left) -->
-                        <div class="absolute inset-0 flex flex-col justify-start pt-12 sm:pt-16 px-10 sm:px-20 z-20">
-                            <div class="max-w-xl space-y-4" [class.animate-slide-in]="i === currentBannerIndex">
-                                <div class="flex items-center gap-3">
-                                    <span class="inline-block px-4 py-1 bg-orange-600 text-white text-[9px] font-black uppercase tracking-[0.3em] rounded-full shadow-lg shadow-orange-600/30">🔥 Featured Promotion</span>
-                                    <span *ngIf="banners.length > 1" class="px-2.5 py-1 bg-white/10 backdrop-blur-md text-white text-[8px] font-bold rounded-lg border border-white/20">Offer {{i+1}}/{{banners.length}}</span>
-                                </div>
-                                
-                                <h4 class="text-white text-3xl sm:text-5xl font-black leading-tight drop-shadow-2xl font-serif">
-                                    {{banner.title}}
-                                </h4>
-                                <p class="text-white/80 text-base sm:text-xl font-medium italic border-l-4 border-orange-500 pl-6 max-w-lg line-clamp-2">
-                                    "{{banner.description}}"
-                                </p>
-                                
-                                <div class="pt-2 flex items-center gap-6">
-                                    <a *ngIf="banner.link_url" [href]="banner.link_url" target="_blank"
-                                        class="btn-premium px-8 py-3.5 bg-white text-gray-900 text-[11px] font-black uppercase tracking-widest rounded-[1.5rem] hover:bg-orange-600 hover:text-white transition-all shadow-2xl active:scale-95 flex items-center gap-3">
-                                        Claim Offer
-                                        <i class="bi bi-arrow-right text-lg"></i>
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </ng-container>
-
-                <!-- If No Banners: Static Service Image Background -->
-                <div *ngIf="banners.length === 0" class="absolute inset-0">
-                    <img [src]="selectedService.image_data" class="w-full h-full object-cover">
-                    <div class="absolute inset-0 bg-gradient-to-tr from-black/80 via-black/40 to-transparent"></div>
-                </div>
-            </div>
-
-            <!-- COMPACT FLOATING CARD (Service Details - Bottom Right) -->
-            <div class="absolute bottom-6 right-8 z-30 animate-fade-up max-w-[420px] hidden lg:block">
-                <div class="bg-white/70 backdrop-blur-3xl rounded-[3rem] p-8 border border-white/60 shadow-2xl relative overflow-hidden group/card hover:bg-white/85 transition-all">
-                    <!-- Glass Glow Effect -->
-                    <div class="absolute -right-10 -top-10 w-40 h-40 bg-orange-500/10 blur-[80px] rounded-full"></div>
-                    
-                    <div class="relative space-y-4">
-                        <div class="flex items-center justify-between">
-                            <span class="bg-slate-900 text-white px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-[0.3em] shadow-xl">
-                                {{selectedService.tag || 'Selection'}}
-                            </span>
-                            <div *ngIf="banners.length > 0" class="flex gap-2">
-                                <span *ngFor="let dot of banners; let i = index" 
-                                    (click)="currentBannerIndex = i"
-                                    class="w-2.5 h-2.5 rounded-full cursor-pointer transition-all border border-orange-200"
-                                    [class.bg-orange-600]="i === currentBannerIndex"
-                                    [class.w-6]="i === currentBannerIndex"
-                                    [class.bg-gray-200]="i !== currentBannerIndex"></span>
-                            </div>
-                        </div>
-                        <div>
-                            <h1 class="text-3xl font-black text-gray-900 main-font tracking-tighter leading-none mb-2">
-                                <span class="text-orange-600">{{selectedService.name}}</span>
-                            </h1>
-                            <p class="text-[10px] font-black text-gray-400 uppercase tracking-[0.4em] ml-1">Premium Quality Hub</p>
-                        </div>
-
-                        <p class="text-sm text-gray-600 font-medium leading-relaxed italic line-clamp-2">{{selectedService.description}}</p>
-
-                        <div class="flex items-center gap-4 pt-4 border-t border-orange-100/50">
-                            <div class="flex -space-x-3 items-center">
-                                <div class="w-10 h-10 rounded-full bg-green-500 flex items-center justify-center text-white ring-4 ring-white shadow-lg">
-                                    <i class="bi bi-shield-check text-lg"></i>
-                                </div>
-                                <div class="w-10 h-10 rounded-full bg-orange-500 flex items-center justify-center text-white ring-4 ring-white shadow-lg">
-                                    <i class="bi bi-patch-check text-lg"></i>
-                                </div>
-                            </div>
-                            <div class="flex flex-col">
-                                <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest leading-none mb-1">Service Status</span>
-                                <span class="text-sm font-black text-gray-800">Verified & Live</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Mobile Only Service Card (Bottom) -->
-            <div class="lg:hidden absolute bottom-4 left-4 right-4 z-30">
-                <div class="bg-white/90 backdrop-blur-xl rounded-3xl p-6 border border-white/50 shadow-2xl">
-                    <h1 class="text-2xl font-black text-gray-900 mb-2">{{selectedService.name}}</h1>
-                    <p class="text-xs text-gray-500 italic line-clamp-2 mb-4">{{selectedService.description}}</p>
-                </div>
-            </div>
-
-            <!-- Anchored Slider Nav (Bottom-Left pair) -->
-            <div *ngIf="banners.length > 1" class="absolute left-10 bottom-6 z-40 hidden lg:flex gap-3">
-                <button (click)="currentBannerIndex = (currentBannerIndex - 1 + banners.length) % banners.length"
-                    class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-xl text-white border border-white/40 flex items-center justify-center hover:bg-orange-600 transition-all shadow-2xl active:scale-90 group/btn">
-                    <i class="bi bi-arrow-left text-xl group-hover/btn:-translate-x-1 transition-transform"></i>
-                </button>
-                <button (click)="currentBannerIndex = (currentBannerIndex + 1) % banners.length"
-                    class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-xl text-white border border-white/40 flex items-center justify-center hover:bg-orange-600 transition-all shadow-2xl active:scale-90 group/btn">
-                    <i class="bi bi-arrow-right text-xl group-hover/btn:translate-x-1 transition-transform"></i>
-                </button>
-            </div>
+      <div class="sd-cart-total">
+        <div>
+          <span>Estimated total</span>
+          <b>₹{{ estimate | number:'1.0-2' }}</b>
         </div>
+        <div class="sd-cart-icon"><i class="bi bi-cart3"></i></div>
+      </div>
+      <p *ngIf="currentCart.length" class="sd-cart-note">{{ partner ? 'Priced by ' + (partner.businessname || partner.name) : 'Partner prices and offers are shown on the next step.' }}</p>
 
-        <!-- Partner & Promotions Strip -->
-        <div *ngIf="offers.length > 0 || selectedVendor" class="mb-6 pt-2" data-aos="fade-up">
-            <div class="flex items-center gap-4 mb-6 px-4">
-                <div class="h-px flex-1 bg-gradient-to-r from-transparent via-orange-200 to-transparent"></div>
-                <h3 class="text-[9px] font-black text-gray-400 uppercase tracking-[0.4em] text-center">Partner & Promotions</h3>
-                <div class="h-px flex-1 bg-gradient-to-r from-transparent via-orange-200 to-transparent"></div>
-            </div>
-            
-            <div class="flex gap-6 overflow-x-auto px-4 pb-8 custom-scrollbar snap-x no-scrollbar">
-                <!-- FEATURED: Vendor Identity Selection -->
-                <div *ngIf="selectedVendor" 
-                    class="flex-shrink-0 w-[340px] h-28 bg-slate-900 rounded-[2rem] flex items-center p-3 border border-slate-800 shadow-xl relative group overflow-hidden snap-center">
-                    
-                    <div class="absolute -right-10 -top-10 w-32 h-32 bg-orange-500/10 blur-3xl rounded-full transition-all group-hover:bg-orange-500/20"></div>
+      <button (click)="proceed()" [disabled]="!currentCart.length" class="sd-cart-cta">
+        {{ partner ? 'Go to cart' : 'Compare partners' }} <i class="bi bi-arrow-right"></i>
+      </button>
+      <button *ngIf="partner && currentCart.length" (click)="comparePartners()" class="sd-cart-link">Change partner</button>
+    </aside>
 
-                    <div class="relative flex items-center gap-4 w-full">
-                        <div class="relative">
-                            <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 p-0.5 shadow-lg group-hover:rotate-3 transition-transform">
-                                <div class="w-full h-full bg-white rounded-[14px] overflow-hidden flex items-center justify-center">
-                                    <img *ngIf="selectedVendor.image || selectedVendor.image_url"
-                                        [src]="selectedVendor.image || selectedVendor.image_url" 
-                                        class="w-full h-full object-cover">
-                                    <span *ngIf="!(selectedVendor.image || selectedVendor.image_url)" class="text-orange-600 font-black text-2xl">
-                                        {{selectedVendor.name?.charAt(0) || 'V'}}
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="absolute -bottom-1 -right-1 w-6 h-6 bg-green-500 border-2 border-slate-900 rounded-full flex items-center justify-center shadow-lg">
-                                <i class="bi bi-patch-check-fill text-white text-[9px]"></i>
-                            </div>
-                        </div>
-
-                        <div class="flex-1 min-w-0 pr-4">
-                            <div class="flex items-center justify-between mb-1">
-                                <h3 class="text-base font-black text-white truncate main-font">{{selectedVendor.name}}</h3>
-                                <button (click)="changeVendor()" class="text-[9px] font-black uppercase tracking-widest text-orange-500 hover:text-white transition-colors">Change</button>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <span class="flex items-center gap-1 px-2 py-0.5 bg-white/10 rounded-lg border border-white/10">
-                                    <i class="bi bi-star-fill text-orange-400 text-[10px]"></i>
-                                    <span class="text-[10px] font-black text-white">{{selectedService.rating || '4.9'}}</span>
-                                </span>
-                                <div class="flex items-center gap-1.5">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
-                                    <span class="text-[8px] font-black text-gray-400 uppercase tracking-widest">Live Now</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div *ngFor="let offer of offers" 
-                    class="flex-shrink-0 w-[320px] h-28 bg-white rounded-[2rem] flex items-center p-0 border-2 border-orange-100 shadow-[0_10px_30px_-15px_rgba(232,127,44,0.15)] hover:shadow-[0_20px_40px_-15px_rgba(232,127,44,0.25)] transition-all hover:-translate-y-1.5 relative group overflow-hidden snap-center">
-                    
-                    <!-- Coupon Left -->
-                    <div class="w-[100px] h-full bg-orange-600 flex flex-col items-center justify-center text-white relative">
-                        <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
-                        <span class="text-[9px] font-black uppercase tracking-widest opacity-80 mb-1 relative">Get</span>
-                        <p class="text-2xl font-black relative">OFFER</p>
-                        <!-- Notch -->
-                        <div class="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 bg-white rounded-full border-2 border-orange-100 shadow-inner z-10"></div>
-                    </div>
-                    
-                    <!-- Right Column: Details -->
-                    <div class="p-6 md:p-14 flex flex-col justify-center bg-gradient-to-br from-white to-orange-50/30">
-                        <h4 class="text-sm font-black text-gray-900 truncate mb-1 leading-tight">{{offer.title}}</h4>
-                        <p class="text-[10px] text-gray-400 font-medium line-clamp-1 mb-3">{{offer.description || 'Special discount for you'}}</p>
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-black text-orange-600 tracking-wider bg-orange-100/50 px-3 py-1 rounded-lg border border-orange-200/50">
-                                {{offer.coupon_code}}
-                            </span>
-                            <button class="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 group-hover:bg-orange-600 group-hover:text-white transition-all shadow-sm">
-                                <i class="bi bi-copy text-sm"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
-            <!-- Sidebar: Categories or Cart Summary -->
-            <div class="lg:col-span-1 space-y-6">
-
-                <!-- Cart Summary (Premium Glass Widget) -->
-                <div class="sidebar-glass rounded-3xl md:rounded-[2.5rem] p-6 md:p-8 border border-white/50 shadow-2xl sticky top-[110px]"
-                    data-aos="fade-right">
-                    <h4 class="text-base font-bold text-gray-800 mb-6 flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-[#e87f2c]" fill="none"
-                            viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                        </svg>
-                        Service Cart
-                    </h4>
-
-                    <div class="space-y-4 mb-6 max-h-[250px] overflow-y-auto pr-2 custom-scrollbar">
-                        <div *ngFor="let item of currentServiceCart"
-                            class="flex items-center gap-3 p-3 bg-gray-50/50 rounded-xl border border-gray-100 group transition-all">
-                            <img [src]="item.image_url || item.image"
-                                class="w-10 h-10 rounded-lg object-cover shadow-sm group-hover:scale-105 transition-transform">
-                            <div class="flex-grow">
-                                <h5 class="text-[11px] font-bold text-gray-800 leading-tight">{{item.name}}</h5>
-                                <p class="text-[9px] text-gray-400 font-black uppercase mt-0.5">{{item.quantity}} x
-                                    ₹{{item.price}}</p>
-                            </div>
-                            <!-- Delete button in sidebar -->
-                            <button (click)="removeFromCart(item)"
-                                class="w-7 h-7 flex items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all shadow-sm">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24"
-                                    stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-                        </div>
-                        <div *ngIf="cart.length === 0" class="text-center py-6 opacity-30 italic text-[11px]">
-                            Cart is empty
-                        </div>
-                    </div>
-
-                    <div class="pt-6 border-t border-orange-100/30">
-                        <div class="flex justify-between items-center mb-6">
-                            <div>
-                                <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-0.5">Estimated Total</span>
-                                <span class="text-2xl font-black text-gray-900 main-font italic">₹{{totalValue}}</span>
-                            </div>
-                            <div class="p-3 bg-orange-50 rounded-2xl border border-orange-100">
-                                <i class="bi bi-cart-check-fill text-orange-600 text-xl"></i>
-                            </div>
-                        </div>
-                        <button (click)="proceed()" [disabled]="cart.length === 0"
-                            class="btn-premium w-full py-4 bg-gray-900 text-white rounded-2xl font-black text-[11px] uppercase tracking-[0.3em] shadow-xl shadow-gray-900/20 active:scale-95 transition-all disabled:opacity-30 disabled:scale-100 flex items-center justify-center gap-3">
-                            Confirm Booking
-                            <i class="bi bi-arrow-right text-lg"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Main Grid: Service Items -->
-            <div class="lg:col-span-3">
-                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                    <div *ngFor="let item of filteredItems"
-                        class="item-card group bg-white rounded-3xl md:rounded-[2.5rem] p-4 md:p-5 border border-white/50 shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden flex flex-col hover:border-orange-200/50"
-                        data-aos="fade-up">
-
-                        <!-- Image - Reduced height -->
-                        <div
-                            class="relative h-48 rounded-[2rem] overflow-hidden mb-5 bg-slate-50 flex items-center justify-center">
-                            <img *ngIf="item.image_url || item.image" [src]="item.image_url || item.image"
-                                [alt]="item.name"
-                                class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000">
-
-                            <!-- SVG Fallback -->
-                            <div *ngIf="!(item.image_url || item.image)" class="text-slate-200">
-                                <i class="bi bi-box-seam text-6xl opacity-20"></i>
-                            </div>
-
-                            <div class="absolute top-4 left-4">
-                                <span
-                                    class="bg-white/90 backdrop-blur px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-widest text-orange-600 shadow-sm border border-orange-100/50">
-                                    {{item.category || selectedService.name}}
-                                </span>
-                            </div>
-                            <!-- Price Overlay -->
-                            <div class="absolute bottom-4 right-4 bg-slate-900/90 backdrop-blur px-4 py-2 rounded-2xl border border-white/10">
-                                <p *ngIf="item.base_price && +item.price < +item.base_price"
-                                    class="text-white/50 text-[10px] font-bold line-through leading-none text-right">₹{{item.base_price}}</p>
-                                <p class="text-white font-black text-sm main-font italic">₹{{item.price}}<span
-                                        class="text-[9px] text-white/50 tracking-widest ml-1 uppercase regular-font not-italic">/{{item.quantity_type
-                                        || 'unit'}}</span>
-                                </p>
-                            </div>
-                        </div>
-
-                        <!-- Info -->
-                        <div class="flex-grow flex flex-col px-3 pb-2">
-                            <h4
-                                class="text-lg font-black text-slate-800 mb-1 group-hover:text-orange-600 transition-colors leading-tight main-font">
-                                {{item.name}}</h4>
-                            <p class="text-xs text-slate-400 font-medium mb-3 italic line-clamp-2">{{item.description || 'Premium selection for your special occasion.'}}</p>
-                            
-                            <div class="flex items-center gap-3 mb-5">
-                                <span class="flex items-center gap-1.5 text-[9px] font-black text-slate-400 uppercase tracking-widest bg-slate-50 px-2 py-1 rounded-lg">
-                                    <i class="bi bi-shield-check text-green-500"></i>
-                                    Quality Assured
-                                </span>
-                            </div>
-
-                            <!-- Quantity Controls -->
-                            <div *ngIf="getQuantity(item.service_item_id || item.id) > 0"
-                                class="flex items-center justify-between bg-orange-600 rounded-[1.25rem] p-1 shadow-lg shadow-orange-600/20">
-                                <button (click)="removeFromCart(item)"
-                                    class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-white hover:bg-white hover:text-orange-600 transition-all">
-                                    <i class="bi bi-dash-lg"></i>
-                                </button>
-                                <span class="text-base font-black text-white px-2">{{getQuantity(item.service_item_id ||
-                                    item.id)}}</span>
-                                <button (click)="addToCart(item)"
-                                    class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-white hover:bg-white hover:text-orange-600 transition-all">
-                                    <i class="bi bi-plus-lg"></i>
-                                </button>
-                            </div>
-
-                            <button *ngIf="getQuantity(item.service_item_id || item.id) === 0" (click)="addToCart(item)"
-                                class="w-full py-4 bg-slate-900 text-white rounded-[1.25rem] font-black text-[10px] uppercase tracking-[0.2em] hover:bg-orange-600 transition-all shadow-xl shadow-slate-900/10 active:scale-95 text-center">
-                                Add To Selection
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Comprehensive Vendor Reviews Section -->
-        <div *ngIf="reviews.length > 0"
-            class="mt-6 sidebar-glass rounded-3xl md:rounded-[2.5rem] p-6 md:p-10 border border-white/50 shadow-xl relative overflow-hidden"
-            data-aos="fade-up">
-            
-            <div class="absolute -left-10 -top-10 w-40 h-40 bg-orange-500/5 blur-3xl rounded-full"></div>
-
-            <div class="flex flex-col md:flex-row items-center justify-between gap-6 mb-8 relative">
-                <div>
-                    <h2 class="text-3xl lg:text-4xl font-black text-gray-900 main-font mb-2 tracking-tight">Customer <span class="text-orange-600">Stories</span></h2>
-                    <p class="text-sm text-gray-500 font-medium italic border-l-2 border-orange-500/30 pl-4">Verified experiences about {{selectedVendor.name}}</p>
-                </div>
-                <div class="flex items-center gap-8 bg-white/50 p-5 rounded-[2rem] border border-white shadow-inner">
-                    <div class="text-center">
-                        <div class="text-4xl font-black text-gray-900 leading-none mb-1 main-font">{{selectedVendor.rating || '4.8'}}</div>
-                        <div class="flex items-center gap-1 text-orange-500 justify-center">
-                            <i class="bi bi-star-fill text-[8px]" *ngFor="let s of [1,2,3,4,5]"></i>
-                        </div>
-                    </div>
-                    <div class="h-10 w-px bg-orange-100/50"></div>
-                    <div class="text-center">
-                        <div class="text-2xl font-black text-gray-900 leading-none mb-1 main-font">{{reviews.length}}</div>
-                        <p class="text-[8px] font-black text-gray-400 uppercase tracking-widest">Global Reviews</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div *ngFor="let review of reviews"
-                    class="bg-white/60 p-7 rounded-[2.2rem] border border-white shadow-[0_8px_30px_rgba(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.08)] transition-all duration-500 group relative">
-                    <i class="bi bi-quote absolute top-6 right-8 text-6xl text-orange-500/10 group-hover:text-orange-500/20 transition-colors"></i>
-                    
-                    <div class="flex items-center gap-5 mb-8">
-                        <div class="w-14 h-14 bg-gradient-to-tr from-orange-400 to-orange-600 rounded-2xl flex items-center justify-center text-white font-black text-xl shadow-lg ring-4 ring-white">
-                            {{review.customer_name?.charAt(0) || 'C'}}
-                        </div>
-                        <div>
-                            <h4 class="text-base font-black text-gray-900 main-font uppercase tracking-tight">{{review.customer_name}}</h4>
-                            <div class="flex items-center gap-1.5 mt-1">
-                                <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest">{{review.created_at | date:'MMM yyyy'}}</span>
-                                <span class="w-1 h-1 bg-gray-300 rounded-full"></span>
-                                <div class="flex items-center gap-0.5 text-orange-500">
-                                    <i class="bi bi-star-fill text-[8px]" *ngFor="let s of [1,2,3,4,5]"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <p class="text-[13px] text-gray-600 font-medium leading-relaxed italic relative z-10">
-                        "{{review.comment}}"
-                    </p>
-                </div>
-            </div>
-        </div>
-
+    <div class="sd-main">
+    <!-- Toolbar -->
+    <div class="sd-toolbar">
+      <div class="sd-search">
+        <i class="bi bi-search"></i>
+        <input type="text" [(ngModel)]="search" [placeholder]="'Search ' + items.length + ' items...'">
+      </div>
+      <label class="sd-date">
+        <i class="bi bi-calendar-event"></i>
+        <span>Needed on</span>
+        <input type="date" [min]="today" [ngModel]="serviceDate || today" (ngModelChange)="onDateChange($event)">
+      </label>
     </div>
+
+    <p class="sd-hint"><i class="bi bi-info-circle"></i> Choose what you need and how much. You'll see each partner's price and offers for your items on the next step.</p>
+
+    <!-- Items -->
+    <div class="sd-grid">
+      <div *ngFor="let item of filteredItems" class="sd-card" [class.sd-card-on]="getQuantity(item) > 0">
+        <div class="sd-card-img">
+          <img *ngIf="item.image" [src]="item.image" [alt]="item.name" loading="lazy">
+          <i *ngIf="!item.image" class="bi bi-box-seam"></i>
+          <span *ngIf="getQuantity(item) > 0" class="sd-card-qty">{{ getQuantity(item) }}{{ item.unit ? ' ' + item.unit : '' }}</span>
+        </div>
+        <div class="sd-card-body">
+          <h3>{{ item.name }}</h3>
+          <p *ngIf="item.description" class="sd-card-desc">{{ item.description }}</p>
+          <div class="sd-card-foot">
+            <p class="sd-unit"><i class="bi bi-box-seam"></i>{{ item.unit ? 'Per ' + item.unit : 'Per unit' }}</p>
+            <ng-container *ngTemplateOutlet="stepper; context: { $implicit: item }"></ng-container>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="!filteredItems.length" class="sd-empty">
+      <i class="bi bi-box2"></i>
+      <p class="sd-empty-title">{{ items.length ? 'No items match your search' : 'No items in this service yet' }}</p>
+      <p class="sd-empty-sub">{{ items.length ? 'Try another word.' : 'Bhagona is adding items soon. Please check back.' }}</p>
+    </div>
+    </div><!-- /sd-main -->
+    </div><!-- /sd-layout -->
+  </div>
+
+  <!-- Sticky summary bar (mobile / tablet; desktop uses the cart sidebar) -->
+  <div *ngIf="!isLoading && !loadError && selectedService" class="sd-bar" [class.sd-bar-idle]="!currentCart.length">
+    <div class="sd-bar-info">
+      <span>{{ currentCart.length ? (currentCart.length + ' item' + (currentCart.length > 1 ? 's' : '') + ' · qty ' + totalItems) : 'No items yet' }}</span>
+      <b *ngIf="currentCart.length">{{ partner ? 'Priced by ' + (partner.businessname || partner.name) : 'Ready to compare partner prices' }}</b>
+      <b *ngIf="!currentCart.length">Add items to see partner prices</b>
+    </div>
+    <button *ngIf="partner && currentCart.length" (click)="comparePartners()" class="sd-bar-ghost">Change partner</button>
+    <button (click)="proceed()" [disabled]="!currentCart.length" class="cs-continue">
+      {{ partner ? 'Go to cart' : 'Compare partners' }} <i class="bi bi-arrow-right"></i>
+    </button>
+  </div>
+
+  <!-- Replace cart dialog -->
+  <div *ngIf="pendingItem" class="sd-modal" (click)="cancelReplaceCart()">
+    <div class="sd-modal-box" (click)="$event.stopPropagation()">
+      <div class="sd-modal-icon"><i class="bi bi-bag-x"></i></div>
+      <h3>Start a new {{ serviceName }} order?</h3>
+      <p>Your cart has items from <b>{{ otherServiceName }}</b>. One service is booked per order, so those items will be removed.</p>
+      <div class="sd-modal-actions">
+        <button (click)="cancelReplaceCart()" class="sd-btn-ghost">Keep my cart</button>
+        <button (click)="confirmReplaceCart()" class="sd-btn">Start new order</button>
+      </div>
+    </div>
+  </div>
 </div>
-
-<style>
-    .custom-scrollbar::-webkit-scrollbar {
-        width: 3px;
-    }
-
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-        background: #e87f2c44;
-        border-radius: 10px;
-    }
-</style>

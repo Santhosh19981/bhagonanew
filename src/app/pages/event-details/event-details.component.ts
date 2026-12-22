@@ -95,7 +95,9 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
     );
 
     const qp = this.route.snapshot.queryParamMap;
-    this.returnTo = qp.get('returnTo') === 'vendor-selection' ? 'vendor-selection' : null;
+    const rt = qp.get('returnTo');
+    // Offer flow: came from catering partners or chefs to add guests; go back there after saving.
+    this.returnTo = rt === 'vendor-selection' || rt === 'chef-selection' ? rt : null;
     this.offerGuestsNeeded = this.returnTo ? Math.max(Math.floor(Number(qp.get('addGuests')) || 0), 0) : 0;
 
     this.sub.add(this.route.params.subscribe(params => {
@@ -420,7 +422,7 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
       nonVegGuests: Number(this.nonVegGuests) || 0
     });
     // Came from a vendor offer: the menu is already chosen, so go straight back to re-priced partners.
-    this.router.navigate([this.returnTo === 'vendor-selection' ? '/vendor-selection' : '/menu-selection']);
+    this.router.navigate([this.returnTo ? '/' + this.returnTo : '/menu-selection']);
   }
 
   /** Guest total that unlocks the offer the customer clicked. */

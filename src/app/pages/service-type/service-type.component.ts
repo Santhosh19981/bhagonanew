@@ -38,7 +38,10 @@ export class ServiceTypeComponent implements OnInit, OnDestroy {
   }
 
   selectService(type: 'chef' | 'catering') {
-    this.bookingService.updateEventBooking({ serviceType: type });
+    // Drop a partner picked earlier in the other flow, so the order carries only chefs or only a caterer.
+    this.bookingService.updateEventBooking(type === 'chef'
+      ? { serviceType: type, selectedVendor: null }
+      : { serviceType: type, selectedChefs: [] });
     if (type === 'chef') {
       this.router.navigate(['/chef-selection']);
     } else {

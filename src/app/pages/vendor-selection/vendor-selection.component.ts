@@ -5,6 +5,7 @@ import { BookingService } from '../../services/booking.service';
 import { ApiService } from '../../services/api.service';
 import { ResponsiveService } from '../../services/responsive.service';
 import { Subscription } from 'rxjs';
+import { partnerPlan, planRank, planBadgeClass } from '../../services/plan-badge';
 
 @Component({
   selector: 'app-vendor-selection',
@@ -12,6 +13,7 @@ import { Subscription } from 'rxjs';
   styleUrl: './vendor-selection.component.scss'
 })
 export class VendorSelectionComponent implements OnInit, OnDestroy {
+  planBadgeClass = planBadgeClass;
   primaryVendor: any = null;
   serviceId: string | null = null;
   selectedService: any = null;
@@ -51,12 +53,17 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
     this.fetchServiceDetails(serviceId);
     this.fetchVendors(serviceId);
 
-    // Keep the previously selected vendor only if it belongs to this service
-    const eventData = this.bookingService.getEventBooking();
-    this.primaryVendor =
-      eventData.selectedVendor && eventData.selectedVendor.serviceId === serviceId
-        ? eventData.selectedVendor
-        : null;
+    // Keep the previously selected partner only if it belongs to this service
+    if (this.isCateringFlow) {
+      const eventData = this.bookingService.getEventBooking();
+      this.primaryVendor =
+        eventData.selectedVendor && eventData.selectedVendor.serviceId === serviceId
+          ? eventData.selectedVendor
+          : null;
+    } else {
+      const order = this.bookingService.getServiceOrder();
+      this.primaryVendor = order && String(order.serviceId) === serviceId ? order.vendor : null;
+    }
   }
 
   private resolveCateringService() {
@@ -118,8 +125,38 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
     return days.reduce((a: number, d: any) => a + d.meals.length, 0);
   }
 
+  /** Service flow: the customer's cart for this service (items picked on the service page). */
+  get serviceCartItems(): any[] {
+    if (this.isCateringFlow || !this.serviceId) return [];
+    return this.bookingService.getServiceCartServiceId() === this.serviceId ? this.bookingService.getServiceCart() : [];
+  }
+
+  get serviceCartQty(): number {
+    return this.serviceCartItems.reduce((a, i) => a + (Number(i.quantity) || 0), 0);
+  }
+
+  /** True when partners are priced for something the customer picked (menu or service cart). */
+  get hasSelection(): boolean {
+    return this.isCateringFlow ? this.selectedMenuCount > 0 : this.serviceCartItems.length > 0;
+  }
+
+  /** 'dishes' for catering, 'items' for services. */
+  get unitWord(): string {
+    return this.isCateringFlow ? 'dishes' : 'items';
+  }
+
+  /** Service flow: back to step 1 to add / change items (also used by "Add ₹X more" offers). */
+  goToItems(event?: Event) {
+    event?.stopPropagation();
+    if (this.serviceId) this.router.navigate(['/service-details', this.serviceId]);
+  }
+
   get heroSubtitle(): string {
-    if (!this.isCateringFlow) return this.selectedService?.name ? 'Pick a partner to see their items and prices' : '';
+    if (!this.isCateringFlow) {
+      const n = this.serviceCartItems.length;
+      return n ? `${n} item${n > 1 ? 's' : ''} · qty ${this.serviceCartQty} · prices & offers for your cart`
+        : (this.selectedService?.name ? 'Pick your items first to compare partner prices' : '');
+    }
     const b: any = this.bookingService.getEventBooking();
     const days = b.mealPlan?.days || [];
     const f = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
@@ -155,12 +192,14 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
   fetchVendors(serviceId: string) {
     this.isLoading = true;
     this.apiService.getVendorsByServiceId(serviceId, this.selectedMenuIds, this.guestCount,
-      this.isCateringFlow && this.bookingService.hasMealPlan() ? this.bookingService.getMealPlanServings() : null).subscribe({
+      this.isCateringFlow && this.bookingService.hasMealPlan() ? this.bookingService.getMealPlanServings() : null,
+      !this.isCateringFlow && this.serviceCartItems.length ? this.bookingService.getServiceCartQuery() : '').subscribe({
       next: (res: any) => {
         this.isLoading = false;
         if (res.status === true) {
           this.vendors = (res.data || []).map((v: any) => {
-            const pricing = v.menu_pricing || null;
+            // Catering prices the menu (menu_pricing); services price the item cart (item_pricing).
+            const pricing = v.menu_pricing || v.item_pricing || null;
             return {
               ...v,
               serviceId: serviceId, // Maintain compatibility
@@ -169,22 +208,27 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
               // Whole-order price for this vendor: subtotal, discount applied, upcoming offers
               summary: v.pricing_summary || null,
               // Price for the customer's selected menu at this vendor's rates (per guest)
-              pricePerPlate: pricing ? pricing.per_plate_total : null,
+              pricePerPlate: pricing && pricing.per_plate_total !== undefined ? pricing.per_plate_total : null,
+              cartTotal: pricing && pricing.subtotal !== undefined ? pricing.subtotal : null,
+              offers: v.offers || [],
               // A vendor who doesn't offer every selected dish can't take this order
               offersFullMenu: !pricing || (pricing.missing || []).length === 0,
               // Vendor hasn't mapped any menu items yet (Admin > My Services > Items & Prices)
               menuNotSetUp: !!pricing && pricing.configured === false,
               cuisine: v.cookingstyle || 'Multicuisine',
               level: v.level || 'Premium',
-              rating: v.rating || '4.5'
+              rating: v.rating || '4.5',
+              // Paid subscription plan (badge) and its listing rank; the API lists higher plans first
+              plan: partnerPlan(v),
+              planRank: planRank(v)
             };
           });
-          if (this.selectedMenuIds.length) {
-            // Vendors who can serve the whole menu first, cheapest first
-            // Vendors who can serve the whole menu first, then lowest final total (after discount)
-            const cost = (v: any) => v.summary ? v.summary.total_after_discount : (v.pricePerPlate ?? 0) * Math.max(this.guestCount, 1);
+          if (this.hasSelection) {
+            // Vendors who can serve the whole menu first, then higher subscription plans,
+            // then lowest final total (after discount)
+            const cost = (v: any) => v.summary ? v.summary.total_after_discount : (v.cartTotal ?? (v.pricePerPlate ?? 0) * Math.max(this.guestCount, 1));
             this.vendors.sort((a, b) =>
-              (Number(b.offersFullMenu) - Number(a.offersFullMenu)) || (cost(a) - cost(b)));
+              (Number(b.offersFullMenu) - Number(a.offersFullMenu)) || (b.planRank - a.planRank) || (cost(a) - cost(b)));
           }
         }
       },
@@ -228,13 +272,14 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
   }
 
   selectVendor(vendor: any) {
-    if (this.isCateringFlow && vendor.offersFullMenu === false) return; // can't serve the chosen menu
+    if (vendor.offersFullMenu === false) return; // can't serve the chosen menu / cart
+    if (!this.isCateringFlow && !this.serviceCartItems.length) { this.goToItems(); return; } // pick items first
     this.primaryVendor = vendor;
     this.proceed();
   }
 
   isVendorSelected(vendor: any) {
-    return this.primaryVendor === vendor;
+    return !!this.primaryVendor && Number(this.primaryVendor.user_id) === Number(vendor.user_id);
   }
 
   proceed() {
@@ -262,9 +307,18 @@ export class VendorSelectionComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.bookingService.updateEventBooking({ selectedVendor: this.primaryVendor });
+    // Service order: re-price the cart at this partner's rates and go to the cart.
+    if (this.serviceId && this.serviceCartItems.length) {
+      const prices = new Map<number, number>(
+        (this.primaryVendor.menuPricing?.items || []).map((i: any) => [Number(i.service_item_id), Number(i.price)])
+      );
+      this.bookingService.startServiceOrder(this.serviceId, this.selectedService?.name || this.bookingService.getServiceOrder()?.serviceName || '');
+      this.bookingService.setServicePartner(this.primaryVendor, prices);
+      this.router.navigate(['/cart']);
+      return;
+    }
     if (this.serviceId) {
-      this.router.navigate(['/service-details', this.serviceId], { queryParams: { flow: 'service' } });
+      this.router.navigate(['/service-details', this.serviceId]);
     } else {
       this.router.navigate(['/cart']);
     }

@@ -21,7 +21,11 @@ export class HomeComponent implements AfterViewInit, OnInit, OnDestroy {
   onboardingStep: number = 0;
   cartCount: number = 0;
   isLoading: boolean = true;
-  private loadingStates = { events: true, services: true, chefs: true };
+  private loadingStates = { events: true, services: true, chefs: true, hero: true };
+
+  /** Hero slider banners from the admin panel. Empty = show the built-in slides. */
+  heroBanners: any[] = [];
+  heroLoaded = false;
   
   showLocationModal: boolean = false;
   loadingLocation: boolean = false;
@@ -58,22 +62,17 @@ export class HomeComponent implements AfterViewInit, OnInit, OnDestroy {
       })
     );
 
+    this.fetchHeroBanners();
     this.fetchEvents();
     this.fetchServices();
     this.fetchChefs();
   }
 
   checkLoading() {
-    if (!this.loadingStates.events && !this.loadingStates.services && !this.loadingStates.chefs) {
+    if (!this.loadingStates.events && !this.loadingStates.services && !this.loadingStates.chefs && !this.loadingStates.hero) {
       this.isLoading = false;
-      setTimeout(() => {
-        if (this.heroSwiper) {
-          this.heroSwiper.update();
-          this.heroSwiper.autoplay?.start();
-        } else {
-          this.initHeroSwiper();
-        }
-      }, 100);
+      // Slides are rendered only now, so (re)build the slider on the final DOM.
+      setTimeout(() => this.initHeroSwiper(), 100);
     }
   }
 
@@ -255,6 +254,66 @@ export class HomeComponent implements AfterViewInit, OnInit, OnDestroy {
     }, 100);
   }
 
+  fetchHeroBanners() {
+    this.apiService.getHeroBanners().subscribe({
+      next: (res: any) => {
+        this.heroBanners = res?.status && Array.isArray(res.data) ? res.data : [];
+        this.heroLoaded = true;
+        this.loadingStates.hero = false;
+        this.checkLoading();
+      },
+      error: (err) => {
+        console.error('Error fetching hero banners:', err);
+        this.heroBanners = [];
+        this.heroLoaded = true;
+        this.loadingStates.hero = false;
+        this.checkLoading();
+      }
+    });
+  }
+
+  heroImage(path: string | null, fallback?: string | null): string {
+    return this.apiService.getImageUrl(path) || this.apiService.getImageUrl(fallback || null) || '';
+  }
+
+  private static readonly HERO_POSITIONS: Record<string, string> = {
+    center: 'center', top: 'center top', '15': 'center 15%', '20': 'center 20%', '30': 'center 30%', bottom: 'center bottom'
+  };
+  heroPosition(b: any): string {
+    return HomeComponent.HERO_POSITIONS[b?.image_position] || 'center';
+  }
+
+  private static readonly HERO_ACCENTS: Record<string, { border: string; text: string; dot: string; glow: string }> = {
+    amber: { border: 'rgba(251,191,36,.4)', text: '#fcd34d', dot: '#e87f2c', glow: 'rgba(245,158,11,.2)' },
+    orange: { border: 'rgba(251,146,60,.4)', text: '#fdba74', dot: '#f59e0b', glow: 'rgba(234,88,12,.2)' },
+    rose: { border: 'rgba(251,113,133,.4)', text: '#fda4af', dot: '#f43f5e', glow: 'rgba(244,63,94,.2)' },
+    emerald: { border: 'rgba(52,211,153,.4)', text: '#6ee7b7', dot: '#10b981', glow: 'rgba(16,185,129,.2)' },
+    cyan: { border: 'rgba(34,211,238,.4)', text: '#67e8f9', dot: '#06b6d4', glow: 'rgba(99,102,241,.2)' },
+    violet: { border: 'rgba(167,139,250,.4)', text: '#c4b5fd', dot: '#8b5cf6', glow: 'rgba(139,92,246,.2)' }
+  };
+  heroAccent(b: any) {
+    return HomeComponent.HERO_ACCENTS[b?.accent] || HomeComponent.HERO_ACCENTS['amber'];
+  }
+  heroGlow(b: any): string {
+    return `linear-gradient(to bottom right, ${this.heroAccent(b).glow}, rgba(245,158,11,.1), transparent)`;
+  }
+
+  /** True when the slide shows any text or buttons; image-only banners get no dark overlay. */
+  heroHasContent(b: any): boolean {
+    const s = (v: any) => String(v || '').trim();
+    return !!(s(b?.badge_text) || s(b?.title) || s(b?.highlight_text) || s(b?.description)
+      || s(b?.primary_cta_text) || s(b?.secondary_cta_text)
+      || (b?.features || []).some((f: any) => s(f?.text)));
+  }
+
+  isExternalLink(link: string | null | undefined): boolean {
+    return /^https?:\/\//i.test(String(link || ''));
+  }
+
+  trackHero(_i: number, b: any) {
+    return b.id;
+  }
+
   fetchChefs() {
     this.apiService.getChefs().subscribe({
       next: (res: any) => {
@@ -327,9 +386,10 @@ export class HomeComponent implements AfterViewInit, OnInit, OnDestroy {
     const swiperEl = document.querySelector('.main-hero-swiper');
     if (!swiperEl) return;
 
+    const slideCount = swiperEl.querySelectorAll('.swiper-wrapper > .swiper-slide').length;
     this.heroSwiper = new Swiper('.main-hero-swiper', {
       modules: [Pagination, Autoplay],
-      loop: true,
+      loop: slideCount > 1,
       autoplay: {
         delay: 3800,
         disableOnInteraction: false,

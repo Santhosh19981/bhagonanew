@@ -62,6 +62,12 @@ export class PaymentPageComponent implements OnInit, OnDestroy {
     this.calculateBreakdown();
     this.loadBookingItems();
     
+    // A service order needs its partner: send the customer back to the cart to choose one.
+    if (this.orderType === 'service' && !this.bookingService.getServiceOrder()?.vendor) {
+      this.router.navigate(['/cart']);
+      return;
+    }
+
     // Safety check: if amount is 0, redirect back to home/cart
     if (this.totalAmount <= 0) {
       console.warn('Empty cart detected. Redirecting...');
@@ -96,7 +102,10 @@ export class PaymentPageComponent implements OnInit, OnDestroy {
   /** Vendor/chef whose discount rules apply to this order (platform-wide rules always apply). */
   private get discountVendorId(): number | null {
     const booking: any = this.bookingService.getEventBooking();
-    if (this.orderType === 'event' && booking.serviceType === 'chef') {
+    if (this.orderType === 'service') {
+      return this.bookingService.getServiceOrder()?.vendor?.user_id || null;
+    }
+    if (booking.serviceType === 'chef') {
       return booking.selectedChefs?.[0]?.user_id || null;
     }
     return booking.selectedVendor?.user_id || null;
@@ -116,7 +125,8 @@ export class PaymentPageComponent implements OnInit, OnDestroy {
     if (this.discount > 0 && data.rule) {
       const r = data.rule;
       const cond = r.rule_type === 'guest_count' ? `${r.min_value}+ guests` : `bill ₹${Number(r.min_value).toLocaleString('en-IN')}+`;
-      const val = r.discount_type === 'percentage' ? `${r.discount_value}% off` : `₹${Number(r.discount_value).toLocaleString('en-IN')} off`;
+      const val = r.discount_type === 'free_plates' ? `${Number(r.discount_value)} plates free`
+      : r.discount_type === 'percentage' ? `${r.discount_value}% off` : `₹${Number(r.discount_value).toLocaleString('en-IN')} off`;
       this.discountLabel = `${val} · ${cond}`;
     }
     this.recalculateTotals();

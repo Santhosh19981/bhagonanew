@@ -49,7 +49,7 @@
         <div *ngIf="returnTo" class="offer-banner anim-fade-up">
           <app-micon name="sparkles" [size]="20"></app-micon>
           <div>
-            <b *ngIf="offerGuestsRemaining > 0">Add {{ offerGuestsRemaining }} more guest{{ offerGuestsRemaining > 1 ? 's' : '' }} to unlock the caterer's offer</b>
+            <b *ngIf="offerGuestsRemaining > 0">Add {{ offerGuestsRemaining }} more guest{{ offerGuestsRemaining > 1 ? 's' : '' }} to unlock the {{ returnTo === 'chef-selection' ? 'chef' : 'caterer' }}'s offer</b>
             <b *ngIf="offerGuestsRemaining === 0">Offer unlocked. Save to see the updated prices.</b>
             <span>Target: {{ offerTargetGuests }} guests per meal. The new count is applied to every meal.</span>
           </div>
@@ -342,6 +342,7 @@
                 <div class="dish-body">
                   <div class="dish-title"><i *ngIf="dietOf(it)" class="diet-mark" [class.veg]="dietOf(it) === 'veg'" [class.nonveg]="dietOf(it) === 'nonveg'"></i><b>{{ it.name }}</b></div>
                   <p>{{ it.description || courseOfItem(it)?.name }}</p>
+                  <app-item-about [name]="it.name" [description]="it.description" [image]="itemImage(it)"></app-item-about>
                   <button class="dish-btn" (click)="$event.stopPropagation(); toggleItem(it)">
                     <app-micon [name]="isPicked(it) ? 'check' : 'plus'" [size]="14" [stroke]="isPicked(it) ? 3 : 2"></app-micon>
                     {{ isPicked(it) ? 'Added' : 'Add' }}

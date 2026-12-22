@@ -112,7 +112,9 @@ export class EventPlannerComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.sub.add(this.responsive.isMobile$.subscribe(m => { this.isMobile = m; this.buildCalendar(); }));
     const qp = this.route.snapshot.queryParamMap;
-    this.returnTo = qp.get('returnTo') === 'vendor-selection' ? 'vendor-selection' : null;
+    const rt = qp.get('returnTo');
+    // Offer flow: came from catering partners or chefs to add guests; go back there after saving.
+    this.returnTo = rt === 'vendor-selection' || rt === 'chef-selection' ? rt : null;
     this.offerGuestsNeeded = this.returnTo ? Math.max(Math.floor(Number(qp.get('addGuests')) || 0), 0) : 0;
 
     this.sub.add(this.route.params.subscribe(p => {
@@ -729,7 +731,7 @@ export class EventPlannerComponent implements OnInit, OnDestroy {
 
   /** Commit the plan to the booking (cart/checkout/payment read it from there) and move on. */
   finish() {
-    if (this.returnTo === 'vendor-selection') {
+    if (this.returnTo) {
       // Offer flow: everyone gets the new guest numbers
       this.plan.days.forEach(d => d.meals.forEach(m => { m.veg = this.plan.defaultVeg; m.nonVeg = this.plan.defaultNonVeg; }));
     }
@@ -758,7 +760,7 @@ export class EventPlannerComponent implements OnInit, OnDestroy {
       mealPlan: { ...this.plan, days, step: 4 },
     });
     try { localStorage.removeItem(DRAFT_KEY); } catch { }
-    this.router.navigate([this.returnTo === 'vendor-selection' ? '/vendor-selection' : '/service-type']);
+    this.router.navigate([this.returnTo ? '/' + this.returnTo : '/service-type']);
   }
 
   @HostListener('document:keydown.escape')

@@ -27,6 +27,12 @@ export class BookingService {
   };
 
   private serviceCart: any[] = [];
+  /**
+   * Service order (Kirana, Poultry, Tenthouse, ...): one service and one partner at a time,
+   * kept apart from the catering vendor so both orders can sit in the cart together.
+   * vendor = null until the customer picks a partner on the partners page.
+   */
+  private serviceOrder: { serviceId: string; serviceName: string; vendor: any; date?: string } | null = null;
   private readonly STORAGE_KEY = 'bhagona_cart_data';
   private cartCountSubject = new BehaviorSubject<number>(0);
   cartCount$ = this.cartCountSubject.asObservable();
@@ -42,7 +48,8 @@ export class BookingService {
   private saveToLocalStorage() {
     const data = {
       eventBooking: this.eventBooking,
-      serviceCart: this.serviceCart
+      serviceCart: this.serviceCart,
+      serviceOrder: this.serviceOrder
     };
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
@@ -66,6 +73,7 @@ export class BookingService {
         const data = JSON.parse(stored);
         if (data.eventBooking) this.eventBooking = data.eventBooking;
         if (data.serviceCart) this.serviceCart = data.serviceCart;
+        this.serviceOrder = data.serviceOrder || null;
       } catch (e) {
         console.error('Error loading cart from localStorage', e);
       }
@@ -148,7 +156,77 @@ export class BookingService {
 
   clearServiceCart() {
     this.serviceCart = [];
+    this.serviceOrder = null;
     this.saveToLocalStorage();
+  }
+
+  // ---- Service orders ----
+
+  getServiceOrder() {
+    return this.serviceOrder;
+  }
+
+  /** Service the cart's items belong to ('' when the cart is empty). */
+  getServiceCartServiceId(): string {
+    const first = this.serviceCart[0];
+    return first ? String(first.service_id ?? this.serviceOrder?.serviceId ?? '') : '';
+  }
+
+  /**
+   * Starts / keeps a service order. Switching to another service empties the cart first
+   * (one service and one partner per order, same as catering).
+   */
+  startServiceOrder(serviceId: string, serviceName: string) {
+    const current = this.getServiceCartServiceId();
+    if (current && current !== String(serviceId)) this.serviceCart = [];
+    if (!this.serviceOrder || String(this.serviceOrder.serviceId) !== String(serviceId)) {
+      this.serviceOrder = { serviceId: String(serviceId), serviceName, vendor: null };
+    } else {
+      this.serviceOrder.serviceName = serviceName || this.serviceOrder.serviceName;
+    }
+    this.saveToLocalStorage();
+  }
+
+  /**
+   * Items changed after a partner was picked: prices go back to Bhagona prices and the
+   * customer chooses (re-confirms) a partner again on the partners page.
+   */
+  resetServicePartner() {
+    if (this.serviceOrder) this.serviceOrder.vendor = null;
+    this.serviceCart = this.serviceCart.map(i => ({ ...i, price: i.base_price !== undefined ? Number(i.base_price) : Number(i.price) }));
+    this.saveToLocalStorage();
+  }
+
+  /** Partner chosen: every item is re-priced at that partner's rates. */
+  setServicePartner(vendor: any, prices: Map<number, number>) {
+    if (!this.serviceOrder) return;
+    this.serviceOrder.vendor = vendor;
+    this.serviceCart = this.serviceCart.map(i => {
+      const id = Number(i.service_item_id || i.id);
+      const base = i.base_price !== undefined ? Number(i.base_price) : Number(i.price);
+      return { ...i, base_price: base, price: prices.has(id) ? prices.get(id) : base };
+    });
+    this.saveToLocalStorage();
+  }
+
+  /** Delivery / service date for the service order (YYYY-MM-DD). */
+  setServiceDate(date: string) {
+    if (!this.serviceOrder) return;
+    this.serviceOrder.date = date;
+    this.saveToLocalStorage();
+  }
+
+  static todayStr(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  /** "id:qty,id:qty" for pricing the cart at each partner. */
+  getServiceCartQuery(): string {
+    return this.serviceCart
+      .map(i => `${Number(i.service_item_id || i.id)}:${Math.max(Math.floor(Number(i.quantity) || 0), 0)}`)
+      .filter(p => !p.endsWith(':0'))
+      .join(',');
   }
 
   saveCustomerDetails(details: any) {
@@ -171,17 +249,21 @@ export class BookingService {
 
     const bookingData = {
       customer_user_id: user.id,
-      event_id: this.eventBooking.eventId || null,
-      service_id: this.eventBooking.serviceId || null,
-      event_date: this.eventBooking.eventDate || new Date().toISOString().split('T')[0],
-      total_members: this.eventBooking.totalMembers || 0,
-      veg_guests: this.eventBooking.vegGuests || 0,
-      non_veg_guests: this.eventBooking.nonVegGuests || 0,
+      event_id: orderType === 'event' ? (this.eventBooking.eventId || null) : null,
+      service_id: orderType === 'service' ? (this.serviceOrder?.serviceId || this.getServiceCartServiceId() || null) : (this.eventBooking.serviceId || null),
+      event_date: orderType === 'service'
+        ? (this.serviceOrder?.date || BookingService.todayStr())
+        : (this.eventBooking.eventDate || BookingService.todayStr()),
+      total_members: orderType === 'event' ? (this.eventBooking.totalMembers || 0) : 0,
+      veg_guests: orderType === 'event' ? (this.eventBooking.vegGuests || 0) : 0,
+      non_veg_guests: orderType === 'event' ? (this.eventBooking.nonVegGuests || 0) : 0,
       booking_type: orderType === 'event' ? (this.eventBooking.serviceType === 'chef' ? 'chef_booking' : 'catering_booking') : 'service_booking',
-      primary_chef_user_id: this.eventBooking.selectedChefs[0]?.user_id || null,
-      alternate_chef1_user_id: this.eventBooking.selectedChefs[1]?.user_id || null,
-      alternate_chef2_user_id: this.eventBooking.selectedChefs[2]?.user_id || null,
-      primary_vendor_user_id: this.eventBooking.selectedVendor?.user_id || null,
+      primary_chef_user_id: orderType === 'event' ? (this.eventBooking.selectedChefs[0]?.user_id || null) : null,
+      alternate_chef1_user_id: orderType === 'event' ? (this.eventBooking.selectedChefs[1]?.user_id || null) : null,
+      alternate_chef2_user_id: orderType === 'event' ? (this.eventBooking.selectedChefs[2]?.user_id || null) : null,
+      primary_vendor_user_id: orderType === 'service'
+        ? (this.serviceOrder?.vendor?.user_id || null)
+        : (this.eventBooking.selectedVendor?.user_id || null),
       alternate_vendor1_user_id: null,
       alternate_vendor2_user_id: null,
       customer_name: customerDetails.name || '',
@@ -229,7 +311,8 @@ export class BookingService {
         });
         return forkJoin(itemRequests).pipe(map(() => ({ success: true, booking_id: bookingId, order_id: orderId })));
       }),
-      tap(() => this.clearAll())
+      // Clear only what was ordered: the other order (event or service) stays in the cart.
+      tap(() => orderType === 'event' ? this.clearEventBooking() : this.clearServiceCart())
     );
   }
 

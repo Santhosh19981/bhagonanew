@@ -167,12 +167,12 @@
                                           class="w-full h-full rounded-full object-cover border-2 border-white shadow-sm">
                                       <div
                                           class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 bg-[#e87f2c] text-white text-[7px] font-black px-2 py-0.5 rounded-full uppercase tracking-tighter whitespace-nowrap">
-                                          {{i === 0 ? 'Lead' : 'Support'}}
+                                          {{i === 0 ? 'Primary' : 'Alternate ' + i}}
                                       </div>
                                   </div>
                                   <h4 class="font-bold text-gray-800 text-[10px] truncate">{{chef.name}}</h4>
                                   <p class="text-[8px] text-[#e87f2c] uppercase font-black tracking-widest mt-0.5">
-                                      {{chef.specialty}}</p>
+                                      {{chef.cuisine || chef.specialty}}</p>
                               </div>
                           </div>
 
@@ -211,6 +211,21 @@
                                   </svg>
                               </div>
                               <h2 class="text-xl font-bold text-gray-900 main-font">Selected Services</h2>
+                          </div>
+
+                          <!-- Service partner -->
+                          <div *ngIf="servicePartner" class="mb-6 flex items-center gap-4 p-4 border border-orange-100 rounded-[1.5rem] bg-orange-50/20">
+                              <img *ngIf="servicePartner.image" [src]="servicePartner.image" class="w-14 h-14 rounded-2xl object-cover shadow-md border-2 border-white">
+                              <div class="min-w-0 flex-1">
+                                  <p class="text-[9px] font-black text-[#e87f2c] uppercase tracking-widest">Service partner</p>
+                                  <h4 class="text-base font-bold text-gray-800 truncate">{{ servicePartner.businessname || servicePartner.name }}</h4>
+                                  <p *ngIf="serviceOrder?.date" class="text-[11px] text-gray-500 font-semibold"><i class="bi bi-calendar-event"></i> Needed on {{ serviceOrder.date | date:'mediumDate' }}</p>
+                              </div>
+                          </div>
+                          <div *ngIf="!servicePartner" class="mb-6 flex items-center gap-3 p-4 border border-dashed border-amber-300 rounded-[1.5rem] bg-amber-50">
+                              <i class="bi bi-shop text-xl text-amber-600"></i>
+                              <p class="flex-1 text-[12px] font-bold text-amber-800">Choose a partner for these items before paying.</p>
+                              <button (click)="chooseServicePartner()" class="px-4 py-2 rounded-xl bg-[#e87f2c] text-white text-[11px] font-black uppercase">Compare partners</button>
                           </div>
 
                           <div class="space-y-8">
@@ -274,14 +289,8 @@
                           </div>
 
                           <div class="flex justify-between items-center">
-                              <span class="text-gray-400 font-bold text-sm">Service Fee <span
-                                      class="text-[10px] opacity-50 ml-1">5%</span></span>
-                              <span class="text-white font-bold text-sm">₹{{totalValue * 0.05 | number:'1.0-0'}}</span>
-                          </div>
-                          <div class="flex justify-between items-center">
-                              <span class="text-gray-400 font-bold text-sm">GST <span
-                                      class="text-[10px] opacity-50 ml-1">18%</span></span>
-                              <span class="text-white font-bold text-sm">₹{{totalValue * 0.18 | number:'1.0-0'}}</span>
+                              <span class="text-gray-400 font-bold text-sm">Service fee &amp; taxes</span>
+                              <span class="text-white font-bold text-sm">₹{{ totalValue * 0.05 + totalValue * 0.18 | number:'1.0-0' }}</span>
                           </div>
 
                           <div class="h-px bg-white/10 my-4"></div>
@@ -461,8 +470,17 @@
             <img [src]="eventBooking.selectedChefs[0].image" class="w-full h-full object-cover">
           </div>
           <div>
-            <span class="text-[7px] bg-[#e87f2c]/10 text-[#e87f2c] px-2 py-0.5 rounded font-black uppercase tracking-wider">Lead Expert</span>
+            <span class="text-[7px] bg-[#e87f2c]/10 text-[#e87f2c] px-2 py-0.5 rounded font-black uppercase tracking-wider">Primary Chef</span>
             <h4 class="text-xs font-bold text-gray-800 mt-1 leading-none">{{ eventBooking.selectedChefs[0].name }}</h4>
+          </div>
+        </div>
+        <div *ngFor="let alt of eventBooking.selectedChefs.slice(1); let i = index" class="flex items-center gap-3 mt-3">
+          <div class="w-8 h-8 rounded-full overflow-hidden bg-orange-50 border border-gray-100 shrink-0">
+            <img *ngIf="alt.image" [src]="alt.image" class="w-full h-full object-cover">
+          </div>
+          <div>
+            <span class="text-[7px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded font-black uppercase tracking-wider">Alternate {{ i + 1 }}</span>
+            <h4 class="text-[11px] font-bold text-gray-700 mt-1 leading-none">{{ alt.name }}</h4>
           </div>
         </div>
       </div>
@@ -493,6 +511,18 @@
           <i class="bi bi-box-seam text-sm"></i>
           Selected Services
         </h3>
+        <div *ngIf="servicePartner" class="mb-4 flex items-center gap-2.5 rounded-xl bg-orange-50/50 px-3 py-2">
+          <img *ngIf="servicePartner.image" [src]="servicePartner.image" class="w-8 h-8 rounded-lg object-cover">
+          <div class="min-w-0">
+            <p class="text-[8px] font-black text-[#e87f2c] uppercase tracking-widest">Partner</p>
+            <p class="text-[12px] font-bold text-gray-800 truncate">{{ servicePartner.businessname || servicePartner.name }}</p>
+          </div>
+        </div>
+        <button *ngIf="!servicePartner" (click)="chooseServicePartner()" class="mb-4 w-full flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-left">
+          <i class="bi bi-shop text-amber-600"></i>
+          <span class="flex-1 text-[11px] font-bold text-amber-800">Choose a partner before paying</span>
+          <i class="bi bi-arrow-right text-amber-700"></i>
+        </button>
         
         <div class="space-y-6">
           <div *ngFor="let group of groupedServices" class="space-y-3">

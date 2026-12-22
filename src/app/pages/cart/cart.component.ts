@@ -27,10 +27,16 @@ export class CartComponent implements OnInit {
     private location: Location
   ) { }
 
+  /** Volume discount on the service order (bill-amount rules of its partner + Bhagona-wide). */
+  serviceDiscount: any = null;
+  /** Service offers the customer can still unlock by adding items. */
+  serviceUpcoming: any[] = [];
+
   ngOnInit() {
     this.isMobile = window.innerWidth < 768;
     this.refreshCartData();
     this.loadPricing();
+    this.loadServicePricing();
   }
 
   @HostListener('window:resize')
@@ -63,8 +69,28 @@ export class CartComponent implements OnInit {
 
   // ---- Catering details ----
 
+  /** Chef order: the menu is priced at the primary chef's cooking rates. */
+  get isChefOrder(): boolean {
+    return this.eventBooking?.serviceType === 'chef' && (this.eventBooking?.selectedChefs || []).length > 0;
+  }
+
+  /** The partner the order is priced with: primary chef for chef orders, else the caterer. */
   get vendor(): any {
+    if (this.isChefOrder) return this.eventBooking.selectedChefs[0];
     return this.eventBooking?.selectedVendor || null;
+  }
+
+  get alternateChefs(): any[] {
+    return this.isChefOrder ? this.eventBooking.selectedChefs.slice(1) : [];
+  }
+
+  get partnerLabel(): string {
+    return this.isChefOrder ? 'Primary chef' : 'Catering partner';
+  }
+
+  /** Partner page to return to after changing guests (offers re-price there). */
+  get partnerPage(): string {
+    return this.isChefOrder ? 'chef-selection' : 'vendor-selection';
   }
 
   get hasEventMenu(): boolean {
@@ -109,7 +135,7 @@ export class CartComponent implements OnInit {
   /** "₹450 × 120" for one-day menus, "2,400 plates · 9 meals" for meal plans. */
   get breakdownLabel(): string {
     const plan = this.mealPlan;
-    if (!plan) return `₹${this.pricePerPlate.toLocaleString('en-IN', { maximumFractionDigits: 2 })} × ${this.guests.toLocaleString('en-IN')} plates`;
+    if (!plan) return `₹${this.pricePerPlate.toLocaleString('en-IN', { maximumFractionDigits: 2 })} × ${this.guests.toLocaleString('en-IN')} ${this.isChefOrder ? 'guests (cooking)' : 'plates'}`;
     let plates = 0, meals = 0;
     plan.days.forEach((d: any) => d.meals.forEach((m: any) => { meals++; plates += (Number(m.veg) || 0) + (Number(m.nonVeg) || 0); }));
     return `${plates.toLocaleString('en-IN')} plates · ${meals} meals`;
@@ -124,18 +150,85 @@ export class CartComponent implements OnInit {
     const r = this.discount?.rule;
     if (!r) return '';
     if (r.value && r.cond) return `${r.value} on ${r.cond}`; // already-shaped summary rule
-    const val = r.discount_type === 'percentage' ? `${r.discount_value}% off` : `₹${Number(r.discount_value).toLocaleString('en-IN')} off`;
+    const n = Number(r.discount_value);
+    const val = r.discount_type === 'free_plates' ? `${n} plate${n === 1 ? '' : 's'} free`
+      : r.discount_type === 'percentage' ? `${n}% off` : `₹${n.toLocaleString('en-IN')} off`;
     const cond = r.rule_type === 'guest_count' ? `${r.min_value}+ guests` : `bill ₹${Number(r.min_value).toLocaleString('en-IN')}+`;
     return `${val} · ${cond}`;
   }
 
+  /** Service items are priced by the chosen partner; until one is chosen there is no price yet. */
   get serviceTotal() {
+    if (!this.servicePartner) return 0;
     return this.serviceCart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   }
 
-  /** Amount fees and GST are charged on: everything after the discount (same as checkout/payment). */
+  // ---- Service order ----
+
+  get serviceOrder(): any {
+    return this.bookingService.getServiceOrder();
+  }
+
+  /** Partner chosen for the service order (null until picked on the partners page). */
+  get servicePartner(): any {
+    return this.serviceOrder?.vendor || null;
+  }
+
+  get serviceName(): string {
+    return (this.serviceOrder?.serviceName || this.serviceCart[0]?.parent_service_name || 'Services').trim();
+  }
+
+  get serviceIdForCart(): string {
+    return this.bookingService.getServiceCartServiceId();
+  }
+
+  get serviceDiscountAmount(): number {
+    const amount = this.serviceDiscount?.applied ? Number(this.serviceDiscount.discount_amount) || 0 : 0;
+    return Math.min(Math.max(amount, 0), this.serviceTotal);
+  }
+
+  get serviceDiscountLabel(): string {
+    const r = this.serviceDiscount?.rule;
+    if (!r) return '';
+    if (r.value && r.cond) return `${r.value} on ${r.cond}`;
+    const n = Number(r.discount_value);
+    const val = r.discount_type === 'percentage' ? `${n}% off` : `₹${n.toLocaleString('en-IN')} off`;
+    return `${val} · bill ₹${Number(r.min_value).toLocaleString('en-IN')}+`;
+  }
+
+  /** Partner's quote from the partners page when the cart still matches it, else ask the server. */
+  private loadServicePricing() {
+    this.serviceDiscount = null;
+    this.serviceUpcoming = [];
+    if (!this.serviceCart.length || !this.servicePartner) return;
+    const summary = this.servicePartner.summary;
+    if (summary && Math.round(Number(summary.subtotal)) === Math.round(this.serviceTotal)) {
+      this.serviceDiscount = summary;
+      this.serviceUpcoming = summary.upcoming || [];
+      return;
+    }
+    const total = this.serviceTotal;
+    this.apiService.getApplicableDiscount(this.servicePartner.user_id, 0, total).subscribe({
+      next: (res: any) => { if (Math.round(total) === Math.round(this.serviceTotal)) this.serviceDiscount = res?.status ? res.data : null; },
+      error: () => this.serviceDiscount = null
+    });
+  }
+
+  /** Back to the service's item page (add items / unlock an offer). */
+  editServiceItems() {
+    const id = this.serviceIdForCart || this.serviceOrder?.serviceId;
+    if (id) this.router.navigate(['/service-details', id]);
+  }
+
+  /** Items picked but no partner yet: compare partners for this cart. */
+  chooseServicePartner() {
+    const id = this.serviceIdForCart || this.serviceOrder?.serviceId;
+    if (id) this.router.navigate(['/vendor-selection'], { queryParams: { serviceId: id } });
+  }
+
+  /** Amount fees and GST are charged on: everything after the discounts (same as checkout/payment). */
   get taxableTotal() {
-    return Math.max(this.serviceTotal + this.eventTotal - this.discountAmount, 0);
+    return Math.max(this.serviceTotal + this.eventTotal - this.discountAmount - this.serviceDiscountAmount, 0);
   }
 
   /** Platform service fee, 5%. */
@@ -189,7 +282,7 @@ export class CartComponent implements OnInit {
     const n = Math.floor(Number(guests) || 0);
     if (n <= 0 || !this.eventBooking?.eventId) return;
     this.router.navigate(['/event-details', this.eventBooking.eventId], {
-      queryParams: { returnTo: 'vendor-selection', addGuests: n }
+      queryParams: { returnTo: this.partnerPage, addGuests: n }
     });
   }
 
@@ -199,17 +292,24 @@ export class CartComponent implements OnInit {
 
   removeFromServiceCart(item: any) {
     this.bookingService.removeFromServiceCart(item);
-    this.refreshCartData();
+    this.afterServiceCartChange();
   }
 
   addToServiceCart(item: any) {
     this.bookingService.addToServiceCart(item);
-    this.refreshCartData();
+    this.afterServiceCartChange();
   }
 
   deleteFromServiceCart(item: any) {
     this.bookingService.deleteFromServiceCart(item);
+    this.afterServiceCartChange();
+  }
+
+  /** Quantity changes keep the partner (same items); the discount is re-checked for the new total. */
+  private afterServiceCartChange() {
+    if (!this.bookingService.getServiceCart().length) this.bookingService.clearServiceCart();
     this.refreshCartData();
+    this.loadServicePricing();
   }
 
   /** x on a dish in the meal plan. Removing a meal's last dish removes that meal (asks first). */

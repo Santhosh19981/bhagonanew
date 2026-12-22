@@ -174,6 +174,7 @@
                                   {{item.name}}</h3>
                               <p class="text-gray-500 text-[11px] leading-relaxed mb-4 flex-grow line-clamp-2">
                                   {{item.description}}</p>
+                              <app-item-about class="-mt-2 mb-3" [name]="item.name" [description]="item.description" [image]="getItemImage(item)"></app-item-about>
 
                               <!-- Selection Toggle -->
                               <div class="mt-auto">
@@ -302,6 +303,7 @@
         <div class="flex-grow min-w-0 text-left">
           <h3 class="text-sm font-extrabold text-[#3d1200] leading-snug">{{ item.name }}</h3>
           <p class="text-[10px] text-gray-500 font-medium leading-relaxed line-clamp-2 mt-1">{{ item.description }}</p>
+          <app-item-about [name]="item.name" [description]="item.description" [image]="getItemImage(item)"></app-item-about>
         </div>
 
         <!-- Add/Stepper buttons -->

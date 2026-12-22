@@ -173,7 +173,7 @@
                           </svg>
                       </button>
                       <p class="text-gray-400 text-[10px] font-black uppercase tracking-[0.5em] mt-6 text-center italic">
-                          Next Step: {{ returnTo ? 'Catering Partners' : 'Culinary Selections' }}</p>
+                          Next Step: {{ returnTo ? (returnTo === 'chef-selection' ? 'Chefs' : 'Catering Partners') : 'Culinary Selections' }}</p>
                   </div>
               </div>
           </div>
@@ -358,7 +358,7 @@
           {{ returnTo ? 'Update & View Partners' : 'Select Menu' }}
           <i class="bi bi-arrow-right text-sm"></i>
         </button>
-        <p class="text-[8px] text-gray-400 font-black uppercase tracking-[0.25em] italic leading-none">Next Step: {{ returnTo ? 'Catering Partners' : 'Culinary Selections' }}</p>
+        <p class="text-[8px] text-gray-400 font-black uppercase tracking-[0.25em] italic leading-none">Next Step: {{ returnTo ? (returnTo === 'chef-selection' ? 'Chefs' : 'Catering Partners') : 'Culinary Selections' }}</p>
       </div>
 
     </div>

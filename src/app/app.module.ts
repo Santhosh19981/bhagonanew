@@ -36,6 +36,7 @@ import { ThemeDatePickerComponent } from './components/theme-date-picker/theme-d
 import { MiconComponent } from './components/micon/micon.component';
 import { MealPlanSummaryComponent } from './components/meal-plan-summary/meal-plan-summary.component';
 import { PageHeroComponent } from './components/page-hero/page-hero.component';
+import { ItemAboutComponent } from './components/item-about/item-about.component';
 import { EventPlannerComponent } from './pages/event-planner/event-planner.component';
 
 @NgModule({
@@ -75,7 +76,8 @@ import { EventPlannerComponent } from './pages/event-planner/event-planner.compo
     ThemeDatePickerComponent,
     MiconComponent,
     MealPlanSummaryComponent,
-    PageHeroComponent
+    PageHeroComponent,
+    ItemAboutComponent
   ],
   providers: [],
   bootstrap: [AppComponent]

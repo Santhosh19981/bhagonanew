@@ -131,7 +131,8 @@ export class CheckoutpageComponent implements OnInit, OnDestroy {
   get discountLabel(): string {
     const r = this.discount?.rule;
     if (!r) return '';
-    const val = r.discount_type === 'percentage' ? `${r.discount_value}% off` : `₹${Number(r.discount_value).toLocaleString('en-IN')} off`;
+    const val = r.discount_type === 'free_plates' ? `${Number(r.discount_value)} plates free`
+      : r.discount_type === 'percentage' ? `${r.discount_value}% off` : `₹${Number(r.discount_value).toLocaleString('en-IN')} off`;
     const cond = r.rule_type === 'guest_count' ? `${r.min_value}+ guests` : `bill ₹${Number(r.min_value).toLocaleString('en-IN')}+`;
     return `${val} · ${cond}`;
   }
@@ -148,9 +149,11 @@ export class CheckoutpageComponent implements OnInit, OnDestroy {
   private loadDiscount() {
     const tab = this.activeTab;
     const booking = this.eventBooking || {};
-    const vendorId = tab === 'event' && booking.serviceType === 'chef'
-      ? booking.selectedChefs?.[0]?.user_id || null
-      : booking.selectedVendor?.user_id || null;
+    const vendorId = tab === 'service'
+      ? this.servicePartner?.user_id || null
+      : booking.serviceType === 'chef'
+        ? booking.selectedChefs?.[0]?.user_id || null
+        : booking.selectedVendor?.user_id || null;
     const guests = tab === 'event' ? Number(booking.totalMembers) || 0 : 0;
     this.discount = null;
     if (this.currentSubtotal <= 0) return;
@@ -160,7 +163,29 @@ export class CheckoutpageComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Partner of the service order (chosen on the partners page). */
+  get servicePartner(): any {
+    return this.bookingService.getServiceOrder()?.vendor || null;
+  }
+
+  get serviceOrder(): any {
+    return this.bookingService.getServiceOrder();
+  }
+
+  /** Back to compare partners for the service cart. */
+  chooseServicePartner() {
+    const id = this.bookingService.getServiceCartServiceId() || this.serviceOrder?.serviceId;
+    if (id) this.router.navigate(['/vendor-selection'], { queryParams: { serviceId: id } });
+  }
+
   confirmOrder() {
+    // A service order needs a partner before payment.
+    if (this.activeTab === 'service' && !this.servicePartner) {
+      this.formError = 'Choose a partner for your service items before paying.';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     // 1. Mandatory Form Validation
     if (!this.isFormValid()) {
       this.formError = 'Please fill in all mandatory fields correctly.';

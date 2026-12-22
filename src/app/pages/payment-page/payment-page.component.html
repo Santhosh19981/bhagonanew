@@ -113,8 +113,7 @@
                                   </span>
                                   <span class="text-green-600 font-bold whitespace-nowrap">−₹{{ discount | number:'1.2-2' }}</span>
                               </div>
-                              <div class="flex justify-between"><span>Service Fee (5%)</span><span class="text-slate-700 font-bold">₹{{ serviceFee | number:'1.2-2' }}</span></div>
-                              <div class="flex justify-between"><span>Tax (GST 18%)</span><span class="text-slate-700 font-bold">₹{{ gst | number:'1.2-2' }}</span></div>
+                              <div class="flex justify-between"><span>Service fee &amp; taxes</span><span class="text-slate-700 font-bold">₹{{ serviceFee + gst | number:'1.2-2' }}</span></div>
                           </div>
                           <div class="h-px bg-slate-100 my-8"></div>
                           <div class="flex justify-between items-center">

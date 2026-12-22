@@ -1,80 +1,65 @@
-<div
-    class="min-h-screen bg-repeat bg-center bg-[url('https://augest.wpbingosite.com/wp-content/uploads/2024/09/back-17.jpg')] pt-6 pb-12 px-4 relative">
+<div class="sv-page bg-repeat bg-center bg-[url('https://augest.wpbingosite.com/wp-content/uploads/2024/09/back-17.jpg')]">
 
     <!-- Loader Overlay -->
-    <div *ngIf="isLoading"
-        class="absolute inset-0 bg-white/60 backdrop-blur-sm z-50 flex flex-col items-center justify-center">
+    <div *ngIf="isLoading" class="absolute inset-0 bg-white/60 backdrop-blur-sm z-50 flex flex-col items-center justify-center">
         <div class="loader-container">
             <div class="bhagona-loader"></div>
             <div class="loader-ring"></div>
         </div>
-        <p class="mt-4 text-[#e87f2c] font-black uppercase text-[10px] tracking-[0.4em] animate-pulse">Loading
-            Services...</p>
+        <p class="mt-4 text-[#e87f2c] font-black uppercase text-[10px] tracking-[0.4em] animate-pulse">Loading Services...</p>
     </div>
 
-    <div *ngIf="!isLoading" class="max-w-7xl mx-auto">
-        <!-- Back Button -->
-        <button (click)="goBack()"
-            class="mb-8 flex items-center gap-2 text-gray-400 hover:text-[#e87f2c] transition-colors font-black uppercase text-[11px] tracking-widest group">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                class="h-4 w-4 transform group-hover:-translate-x-1 transition-transform" fill="none"
-                viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7" />
-            </svg>
-            Back
-        </button>
-        <!-- Header -->
-        <div class="text-center mb-16" data-aos="fade-down">
-            <h2 class="text-4xl md:text-5xl lg:text-6xl font-black text-gray-900 main-font mb-6 leading-tight"><span
-                    class="text-[#e87f2c]">Services</span></h2>
-            <p class="text-base md:text-lg lg:text-xl text-gray-500 font-medium max-w-2xl mx-auto leading-relaxed">
-                Comprehensive support for
-                your occasion, from fresh sourcing to logistics and equipment.</p>
+    <div *ngIf="!isLoading" class="sv-wrap">
+        <!-- Header: back · title · search on one row (same as Events) -->
+        <div class="sv-head">
+            <button (click)="goBack()" class="sv-back group" aria-label="Back">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 transform group-hover:-translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Back</span>
+            </button>
+            <div class="sv-title">
+                <h1><span>Services</span></h1>
+                <p>Everything your occasion needs, from fresh sourcing to venues, decor and logistics.</p>
+            </div>
+            <label class="sv-search">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="7" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="m20 20-3.5-3.5"/></svg>
+                <input [(ngModel)]="query" placeholder="Search services" aria-label="Search services">
+                <button *ngIf="query" (click)="query = ''" aria-label="Clear search">×</button>
+            </label>
+        </div>
+
+        <!-- Error -->
+        <div *ngIf="loadError" class="sv-empty">
+            We couldn't load services right now. <button (click)="fetchServices()">Try again</button>
         </div>
 
         <!-- Services Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 md:gap-12">
-            <div *ngFor="let service of services; let i = index"
-                class="group bg-white rounded-[3.5rem] overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-700 border border-gray-100 flex flex-col h-full"
-                data-aos="fade-up">
-
-                <!-- Image Container -->
-                <div class="relative h-64 overflow-hidden">
-                    <img [src]="service.image_data" [alt]="service.name"
-                        class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000">
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
-                    <div class="absolute bottom-6 left-8">
-                        <p class="text-orange-400 font-black uppercase text-[10px] tracking-[0.3em] mb-1">
-                            {{service.tag || 'Service'}}</p>
-                        <h3 class="text-2xl md:text-3xl font-bold text-white leading-tight">{{service.name}}</h3>
+        <div *ngIf="!loadError" class="sv-grid">
+            <div *ngFor="let service of filteredServices; let i = index; trackBy: trackById" class="sv-card group"
+                [routerLink]="['/service-details', service.service_id]" [style.animation-delay]="(i % 8) * 40 + 'ms'">
+                <div class="sv-img">
+                    <img [src]="service.image_data" [alt]="service.displayName" loading="lazy" (error)="onImgError($event)">
+                    <div class="sv-shade"></div>
+                    <div class="sv-name">
+                        <small>Service</small>
+                        <h3>{{ service.displayName }}</h3>
                     </div>
                 </div>
-
-                <!-- Content -->
-                <div class="p-8 md:p-10 flex flex-col flex-grow">
-                    <p class="text-gray-500 font-medium text-base md:text-lg leading-relaxed mb-8 flex-grow">
-                        {{service.description | slice:0:120}}...
-                    </p>
-
-                    <div class="flex flex-wrap gap-3 mb-8">
-                        <div
-                            class="flex items-center gap-1.5 px-3 py-1.5 bg-green-50 rounded-lg text-green-600 text-[10px] font-black uppercase tracking-wider">
-                            <span class="w-1 h-1 bg-green-500 rounded-full"></span>
-                            Premium
-                        </div>
-                        <div
-                            class="flex items-center gap-1.5 px-3 py-1.5 bg-orange-50 rounded-lg text-[#e87f2c] text-[10px] font-black uppercase tracking-wider">
-                            <span class="w-1 h-1 bg-orange-500 rounded-full"></span>
-                            Reliable
-                        </div>
-                    </div>
-
-                    <button [routerLink]="['/vendor-selection']" [queryParams]="{serviceId: service.service_id}"
-                        class="w-full py-4 md:py-5 bg-orange-50 text-[#e87f2c] rounded-[2.5rem] font-black text-xs md:text-sm uppercase tracking-[0.3em] hover:bg-[#e87f2c] hover:text-white transition-all duration-500 shadow-sm group-hover:shadow-md text-center">
-                        Book This Service
+                <div class="sv-body">
+                    <p>{{ service.description }}</p>
+                    <button [routerLink]="['/service-details', service.service_id]" (click)="$event.stopPropagation()" class="sv-btn">
+                        Book This Service <span class="sv-arrow">→</span>
                     </button>
                 </div>
             </div>
+        </div>
+
+        <div *ngIf="!loadError && query && !filteredServices.length" class="sv-empty">
+            No services match "{{ query }}". <button (click)="query = ''">Show all</button>
+        </div>
+        <div *ngIf="!loadError && !query && !services.length" class="sv-empty">
+            Services are coming soon. Please check back shortly.
         </div>
     </div>
 </div>

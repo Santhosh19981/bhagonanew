@@ -110,20 +110,34 @@ export class ApiService {
         return this.cachedGet('/menu-items');
     }
 
-    getChefs(): Observable<any> {
-        return this.http.get(`${this.baseUrl}/customer/partners/chefs`);
+    /**
+     * Approved chefs. With menuItemIds (chef flow after menu selection) each chef also gets
+     * `menu_pricing` (cooking price per person for that menu) and, with a guest count,
+     * `pricing_summary` (total, discount, upcoming offers): same shape as catering vendors.
+     */
+    getChefs(menuItemIds: number[] = [], guestCount: number = 0, servings: Map<number, number> | null = null): Observable<any> {
+        const params: any = {};
+        if (menuItemIds.length) params.menu_item_ids = menuItemIds.join(',');
+        if (menuItemIds.length && guestCount > 0) params.guest_count = guestCount;
+        if (menuItemIds.length && servings && servings.size) {
+            params.servings = [...servings.entries()].map(([id, qty]) => `${id}:${qty}`).join(',');
+        }
+        return this.http.get(`${this.baseUrl}/customer/partners/chefs`, { params });
     }
     getServiceItemsById(id: any, vendorId?: any): Observable<any> {
         const params: any = {};
         if (vendorId) {
             params.vendor_id = vendorId;
         }
-        return this.http.get(`${this.baseUrl}/customer/service-items/${id}`, { params });
+        // One quiet retry: a dropped DB connection on the server should not show the customer an error.
+        return this.http.get(`${this.baseUrl}/customer/service-items/${id}`, { params }).pipe(retry({ count: 1, delay: 500 }));
     }
 
     /** Vendors for a service. With menuItemIds (catering), each vendor also gets `menu_pricing` for that menu. */
-    getVendorsByServiceId(serviceId: string, menuItemIds: number[] = [], guestCount: number = 0, servings: Map<number, number> | null = null): Observable<any> {
+    getVendorsByServiceId(serviceId: string, menuItemIds: number[] = [], guestCount: number = 0, servings: Map<number, number> | null = null, serviceItems: string = ''): Observable<any> {
         const params: any = { service_id: serviceId };
+        // Service flow: items=id:qty,... -> each vendor gets `item_pricing` + `pricing_summary` for that cart
+        if (serviceItems) params.items = serviceItems;
         if (menuItemIds.length) params.menu_item_ids = menuItemIds.join(',');
         // With a guest count each vendor also gets `pricing_summary` (total, discount, upcoming offers)
         if (menuItemIds.length && guestCount > 0) params.guest_count = guestCount;
@@ -151,6 +165,11 @@ export class ApiService {
 
     getBookingMealPlan(bookingId: number): Observable<any> {
         return this.http.get(`${this.baseUrl}/meal-plans/booking/${bookingId}`);
+    }
+
+    /** Home page hero slider banners (managed by admin in Hero Banners), active ones in display order. */
+    getHeroBanners(): Observable<any> {
+        return this.http.get(`${this.baseUrl}/hero-banners`);
     }
 
     getBanners(vendorId?: any, serviceId?: any): Observable<any> {

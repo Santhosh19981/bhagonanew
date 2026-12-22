@@ -1,345 +1,373 @@
 <!-- src/app/pages/chef-selection/chef-selection.component.html -->
-<ng-container *ngIf="!isMobile; else mobileLayout">
-  <div
-      class="min-h-screen bg-repeat bg-center bg-[url('https://augest.wpbingosite.com/wp-content/uploads/2024/09/back-17.jpg')] pt-6 pb-8 px-4 relative">
+<!-- Same workflow as catering partners: priced for the customer's menu, with offers; pick 1 primary + up to 2 alternates. -->
 
-      <!-- Loader Overlay -->
-      <div *ngIf="isLoading"
-          class="absolute inset-0 bg-white/60 backdrop-blur-sm z-50 flex flex-col items-center justify-center min-h-[400px]">
-          <div class="loader-container">
-              <div class="bhagona-loader"></div>
-              <div class="loader-ring"></div>
-          </div>
-          <p class="mt-4 text-[#e87f2c] font-black uppercase text-[10px] tracking-[0.4em] animate-pulse">Finding
-              Experts...</p>
-      </div>
-
-      <div *ngIf="!isLoading" class="max-w-7xl mx-auto">
-          <!-- Back Button -->
-          <div class="mb-10">
-              <button (click)="goBack()"
-                  class="flex items-center gap-1.5 text-gray-500 hover:text-[#e87f2c] transition-colors font-bold uppercase text-[9px] tracking-widest group">
-                  <svg xmlns="http://www.w3.org/2000/svg"
-                      class="h-3 w-3 transform group-hover:-translate-x-1 transition-transform" fill="none"
-                      viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7" />
-                  </svg>
-                  Back
-              </button>
-          </div>
-          <!-- Sticky Selection Summary -->
-          <div class="relative z-10 mb-10" data-aos="fade-down">
-              <div
-                  class="bg-white/90 backdrop-blur-xl rounded-[2rem] p-4 shadow-xl border border-white/50 flex flex-col md:flex-row items-center justify-between gap-4">
-                  <div class="flex items-center gap-6">
-                      <div class="hidden sm:block">
-                          <h1 class="text-xl font-bold text-gray-900 main-font">Expert <span
-                                  class="text-[#e87f2c]">Chefs</span></h1>
-                          <p class="text-gray-500 text-[11px] font-medium leading-none">Select your Dream Team</p>
-                      </div>
-
-                      <div class="h-10 w-px bg-gray-200 hidden md:block"></div>
-
-                      <!-- Selection Slots -->
-                      <div class="flex items-center gap-4">
-                          <div class="text-center group">
-                              <p class="text-[8px] text-gray-400 font-black uppercase tracking-widest mb-1.5">Primary</p>
-                              <div
-                                  class="w-10 h-10 rounded-full border border-dashed border-orange-300 p-0.5 flex justify-center items-center overflow-hidden bg-orange-50/50">
-                                  <img *ngIf="primaryChef" [src]="primaryChef.image || primaryChef.image_url"
-                                      class="w-full h-full object-cover">
-                                  <span *ngIf="!primaryChef" class="text-orange-300 text-[10px]">?</span>
-                              </div>
-                          </div>
-                          <div class="text-center group">
-                              <p class="text-[8px] text-gray-400 font-black uppercase tracking-widest mb-1.5">Alternates
-                              </p>
-                              <div class="flex gap-1.5">
-                                  <div *ngFor="let i of [0,1]"
-                                      class="w-10 h-10 rounded-full border border-dashed border-gray-200 p-0.5 flex justify-center items-center overflow-hidden bg-gray-50/50">
-                                      <img *ngIf="alternateChefs[i]"
-                                          [src]="alternateChefs[i].image || alternateChefs[i].image_url"
-                                          class="w-full h-full object-cover">
-                                      <span *ngIf="!alternateChefs[i]" class="text-gray-300 text-[10px]">?</span>
-                                  </div>
-                              </div>
-                          </div>
-                      </div>
-                  </div>
-
-                  <button (click)="proceed()" [disabled]="!primaryChef"
-                      class="w-full md:w-auto px-8 py-3 bg-[#e87f2c] text-white rounded-xl font-bold text-sm shadow-lg shadow-orange-500/20 hover:bg-[#af6429] transition-all disabled:opacity-50 flex items-center justify-center gap-2 group">
-                      Review Order
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                          stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                      </svg>
-                  </button>
-              </div>
-          </div>
-
-          <!-- Chefs Grid -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              <div *ngFor="let chef of chefs" (click)="selectChef(chef)"
-                  [class]="primaryChef === chef ? 'border-[#e87f2c] ring-2 ring-orange-100 bg-orange-50/20' : alternateChefs.includes(chef) ? 'border-[#af6429] ring-2 ring-orange-50' : 'border-gray-100 bg-white/90'"
-                  class="group relative rounded-[2rem] p-4 shadow-sm hover:shadow-xl transition-all duration-500 border-2 cursor-pointer flex flex-col"
-                  data-aos="zoom-in">
-
-                  <!-- Selection Badges -->
-                  <div *ngIf="primaryChef === chef"
-                      class="absolute -top-2 left-1/2 -translate-x-1/2 bg-[#e87f2c] text-white px-3 py-1 rounded-full text-[8px] font-black tracking-widest z-10 shadow-lg">
-                      PRIMARY
-                  </div>
-                  <div *ngIf="alternateChefs.includes(chef)"
-                      class="absolute -top-2 left-1/2 -translate-x-1/2 bg-[#af6429] text-white px-3 py-1 rounded-full text-[8px] font-black tracking-widest z-10 shadow-lg">
-                      ALTERNATE
-                  </div>
-
-                  <!-- Profile Image -->
-                  <div class="relative w-full aspect-[4/5] rounded-[1.5rem] overflow-hidden mb-5">
-                      <img [src]="chef.image || chef.image_url" [alt]="chef.name"
-                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
-                      <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-4">
-                          <div
-                              class="bg-white/20 backdrop-blur-md px-2 py-0.5 rounded-lg w-fit flex items-center gap-1.5 border border-white/30">
-                              <span class="text-yellow-400 text-sm">★</span>
-                              <span class="font-bold text-white tracking-widest text-[11px]">{{chef.rating
-                                  ||'4.8'}}</span>
-                          </div>
-                      </div>
-                  </div>
-
-                  <!-- Info -->
-                  <div class="text-center space-y-3 px-1 flex-grow flex flex-col">
-                      <div>
-                          <h3
-                              class="text-lg font-bold text-gray-900 leading-tight group-hover:text-[#e87f2c] transition-colors">
-                              {{chef.name}}</h3>
-                          <p class="text-[#e87f2c] font-black uppercase text-[8px] tracking-[0.2em] mt-0.5">
-                              {{chef.specialty || chef.specialization || 'Professional Chef'}}</p>
-                      </div>
-
-                      <div class="grid grid-cols-2 gap-2 py-3 border-y border-gray-100 mt-auto">
-                          <div class="text-left border-r border-gray-100">
-                              <p class="text-[8px] text-gray-400 font-black uppercase tracking-widest">EXP</p>
-                              <p class="font-bold text-gray-700 text-[11px]">{{chef.experience || chef.experience_years +
-                                  ' Years' || '10+ Years'}}</p>
-                          </div>
-                          <div class="text-right">
-                              <p class="text-[8px] text-gray-400 font-black uppercase tracking-widest">STATUS</p>
-                              <p class="font-bold text-green-600 text-[11px] flex items-center justify-end gap-1">
-                                  <span class="w-1 h-1 bg-green-500 rounded-full"></span>
-                                  Online
-                              </p>
-                          </div>
-                      </div>
-
-                      <div [class]="isChefSelected(chef) ? 'bg-[#e87f2c] text-white' : 'bg-orange-50/50 text-[#e87f2c] group-hover:bg-[#e87f2c] group-hover:text-white'"
-                          class="w-full py-2.5 rounded-xl font-black uppercase text-[9px] tracking-widest transition-all shadow-sm">
-                          {{primaryChef === chef ? 'Selected' : 'Select Chef'}}
-                      </div>
-                  </div>
-              </div>
-          </div>
-
-          <!-- Empty State -->
-          <div *ngIf="chefs.length === 0" class="py-20 text-center">
-              <p class="text-gray-400 font-bold uppercase tracking-widest text-xs">No experts found at the moment</p>
-          </div>
-      </div>
-  </div>
-</ng-container>
-
-<ng-template #mobileLayout>
-  <!-- Mobile Wizard Step 3: Chef Selection — redesigned to match reference mockup -->
-  <div class="min-h-screen bg-[#FDF9F4] pt-6 pb-36 px-4 font-sans flex flex-col">
-
-    <!-- Header -->
-    <div class="flex items-center justify-between mb-7">
-      <button (click)="goBack()"
-        class="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-sm border border-gray-100 text-gray-500 active:scale-90 transition-transform">
-        <i class="bi bi-arrow-left"></i>
-      </button>
-      <span class="text-[10px] font-black uppercase tracking-[0.2em] text-[#964F08] bg-[#FFF0EC] px-5 py-2 rounded-full border border-orange-100/60">
-        Step 3 of 4
-      </span>
-      <!-- Spacer keeps pill centered -->
-      <div class="w-10 h-10"></div>
-    </div>
-
-    <!-- Page Title -->
-    <div class="mb-5 text-left">
-      <h1 class="text-[30px] font-black text-[#1a0800] leading-tight tracking-tight">Choose Expert Chef</h1>
-      <p class="text-[8.5px] font-bold text-[#964F08]/50 uppercase tracking-[0.2em] mt-1.5">
-        Tap a chef card to hire primary &amp; alternates
-      </p>
-    </div>
-
-    <!-- Selection Tracker Bar -->
-    <div class="bg-white rounded-2xl px-5 py-4 border border-gray-100 shadow-sm flex items-center justify-between mb-6">
-      <!-- Primary Slot -->
-      <div class="flex items-center gap-3">
-        <div class="w-12 h-12 rounded-full border-2 border-dashed border-[#e87f2c] flex items-center justify-center bg-[#FFF8F4] overflow-hidden shrink-0">
-          <img *ngIf="primaryChef" [src]="primaryChef.image || primaryChef.image_url" class="w-full h-full object-cover rounded-full">
-          <span *ngIf="!primaryChef" class="text-base font-black text-[#e87f2c]">P</span>
-        </div>
-        <div class="flex flex-col text-left">
-          <span class="text-[8px] font-black text-gray-400 uppercase tracking-[0.15em] leading-none">Primary</span>
-          <span class="text-[14px] font-bold text-[#1a0800] leading-tight mt-0.5 max-w-[90px] truncate">
-            {{ primaryChef ? primaryChef.name.split(' ')[0] : 'Choose Chef' }}
-          </span>
-        </div>
-      </div>
-
-      <!-- Divider -->
-      <div class="h-10 w-px bg-gray-100 mx-1"></div>
-
-      <!-- Alternates Slots -->
-      <div class="flex items-center gap-2">
-        <div class="flex gap-1.5">
-          <div *ngFor="let idx of [0, 1]"
-            class="w-12 h-12 rounded-full border-2 border-dashed flex items-center justify-center overflow-hidden transition-all"
-            [class.border-[#af6429]]="alternateChefs[idx]"
-            [class.bg-amber-50]="alternateChefs[idx]"
-            [class.border-gray-200]="!alternateChefs[idx]"
-            [class.bg-gray-50]="!alternateChefs[idx]">
-            <img *ngIf="alternateChefs[idx]" [src]="alternateChefs[idx].image || alternateChefs[idx].image_url" class="w-full h-full object-cover rounded-full">
-            <span *ngIf="!alternateChefs[idx]" class="text-base font-black text-gray-300">A</span>
-          </div>
-        </div>
-        <div class="flex flex-col text-left ml-1">
-          <span class="text-[8px] font-black text-gray-400 uppercase tracking-[0.15em] leading-none">Alternates</span>
-          <span class="text-[14px] font-bold text-[#1a0800] leading-tight mt-0.5">
-            {{ alternateChefs.length }} / 2
-          </span>
-          <span class="text-[10px] leading-none font-semibold"
-            [class.text-green-500]="alternateChefs.length === 2"
-            [class.text-gray-400]="alternateChefs.length < 2">
-            {{ alternateChefs.length === 2 ? 'Full' : 'Selected' }}
-          </span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Loader -->
-    <div *ngIf="isLoading" class="py-16 flex justify-center">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-[#e87f2c]"></div>
-    </div>
-
-    <!-- Chef Cards -->
-    <div *ngIf="!isLoading" class="space-y-3 text-left">
-
-      <!-- Contextual hint -->
-      <div class="text-center py-2 mb-1">
-        <span *ngIf="!primaryChef" class="text-[9px] font-bold text-[#964F08]/60 uppercase tracking-widest">
-          Tap a card to choose your primary chef
-        </span>
-        <span *ngIf="primaryChef && alternateChefs.length < 2" class="text-[9px] font-bold text-[#af6429]/70 uppercase tracking-widest">
-          ✓ Primary set &nbsp;·&nbsp; Tap up to {{ 2 - alternateChefs.length }} more for alternates
-        </span>
-        <span *ngIf="primaryChef && alternateChefs.length === 2" class="text-[9px] font-bold text-green-500/80 uppercase tracking-widest">
-          ✓ Full team selected &nbsp;·&nbsp; Review when ready
+<!-- Reusable chef price block -->
+<ng-template #priceBlock let-chef>
+  <ng-container *ngIf="chef.menuPricing; else noMenuPrice">
+    <!-- Can cook the whole menu -->
+    <div *ngIf="chef.offersFullMenu" class="space-y-2.5">
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-sm font-bold text-gray-700">
+          ₹{{ chef.pricePerPlate | number:'1.0-2' }}<span class="text-xs font-semibold text-gray-400"> / person · cooking</span>
+        </p>
+        <span class="px-2.5 py-1 rounded-lg bg-green-50 text-green-600 text-[10px] font-black whitespace-nowrap">
+          All {{ chef.menuPricing.total_count }} dishes
         </span>
       </div>
 
-      <div *ngFor="let chef of chefs"
-        (click)="selectChef(chef)"
-        class="bg-white rounded-3xl px-4 py-5 border cursor-pointer transition-all duration-200 flex items-center gap-4 relative select-none active:scale-[0.98]"
-        [ngClass]="{
-          'border-[#e87f2c] shadow-md shadow-orange-100': primaryChef === chef,
-          'border-[#af6429] shadow-md shadow-amber-50': alternateChefs.includes(chef) && primaryChef !== chef,
-          'border-gray-100 shadow-sm': primaryChef !== chef && !alternateChefs.includes(chef)
-        }">
-
-        <!-- Selection Badge -->
-        <span *ngIf="primaryChef === chef"
-          class="absolute top-4 right-4 bg-[#e87f2c] text-white text-[7px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full shadow-sm">
-          Primary
-        </span>
-        <span *ngIf="alternateChefs.includes(chef) && primaryChef !== chef"
-          class="absolute top-4 right-4 bg-[#af6429] text-white text-[7px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full shadow-sm">
-          Alternate
-        </span>
-
-        <!-- Circular Avatar + Orange Ring -->
-        <div class="relative shrink-0">
-          <!-- Gradient ring outer wrapper -->
-          <div class="w-[80px] h-[80px] rounded-full p-[3px]"
-            style="background: linear-gradient(145deg, #e87f2c 0%, #964F08 100%);">
-            <!-- White gap ring -->
-            <div class="w-full h-full rounded-full bg-white p-[2.5px]">
-              <!-- Photo circle -->
-              <div class="w-full h-full rounded-full overflow-hidden bg-gray-100">
-                <img
-                  [src]="chef.image || 'assets/Events-Round/Marriage.png'"
-                  [alt]="chef.name"
-                  class="w-full h-full object-cover">
-              </div>
-            </div>
-          </div>
-          <!-- Star + rating badge, overlapping bottom edge of circle -->
-          <div class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 bg-[#1a0800] text-white px-2.5 py-0.5 rounded-full flex items-center gap-0.5 shadow-lg whitespace-nowrap z-10">
-            <span class="text-yellow-400 text-[10px] leading-none">★</span>
-            <span class="text-[10px] font-black leading-none">{{ chef.rating || '4.0' }}</span>
-          </div>
+      <div *ngIf="chef.summary" class="rounded-2xl bg-gray-50 px-4 py-3">
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+          {{ chef.summary.meal_plan ? 'Cooking for your meal plan' : 'Cooking for ' + (chef.summary.guests | number) + ' guests' }}
+        </p>
+        <div class="flex items-baseline gap-2 flex-wrap mt-0.5">
+          <span class="text-2xl font-black text-gray-900 leading-tight">₹{{ chef.summary.total_after_discount | number:'1.0-0' }}</span>
+          <span *ngIf="chef.summary.applied" class="text-sm font-bold text-gray-400 line-through">₹{{ chef.summary.subtotal | number:'1.0-0' }}</span>
         </div>
+        <p *ngIf="chef.summary.applied" class="mt-1.5 inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-green-100 text-green-700 text-[11px] font-bold">
+          <i class="bi bi-tag-fill"></i>
+          You save ₹{{ chef.summary.discount_amount | number:'1.0-0' }} · {{ chef.summary.rule.value }} on {{ chef.summary.rule.cond }}
+        </p>
+        <p class="text-[10px] text-gray-400 font-medium mt-1.5">Service fee &amp; taxes added at checkout</p>
+      </div>
 
-        <!-- Chef Details -->
-        <div class="flex-grow min-w-0 pl-1 pt-1">
-          <!-- Name -->
-          <h3 class="text-[17px] font-black text-[#1a0800] leading-tight" style="max-width: calc(100% - 60px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-            {{ chef.name }}
-          </h3>
-          <!-- Specialty -->
-          <p class="text-[8.5px] font-black text-[#e87f2c] uppercase tracking-[0.12em] mt-1 leading-snug">
-            {{ chef.specialty || chef.specialization || 'North Indian Specialist' }}
+      <!-- Offers the customer can still unlock -->
+      <div *ngFor="let offer of chef.summary?.upcoming"
+        class="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-orange-200 bg-orange-50/60 px-3.5 py-2.5">
+        <div class="min-w-0">
+          <p class="text-[12px] font-bold text-[#c2410c] leading-snug"><i class="bi bi-gift-fill mr-1"></i>{{ offer.message }}</p>
+          <p class="text-[10px] font-semibold text-orange-700/70 mt-0.5">
+            Save ₹{{ offer.projected_discount | number:'1.0-0' }}{{ offer.scope === 'platform' ? ' · Bhagona offer' : '' }}
           </p>
-
-          <!-- Experience + Status two-column row -->
-          <div class="flex items-start gap-8 mt-3 pt-3 border-t border-gray-50">
-            <div>
-              <span class="text-[7px] font-black text-gray-400 uppercase tracking-widest block leading-none">Experience</span>
-              <span class="text-[20px] font-black text-[#1a0800] leading-none mt-0.5 block">
-                {{ chef.experience_years || chef.experience || 'N/A' }}
-              </span>
-            </div>
-            <div>
-              <span class="text-[7px] font-black text-gray-400 uppercase tracking-widest block leading-none">Status</span>
-              <span class="text-[18px] font-black text-green-500 leading-none mt-0.5 flex items-center gap-1">
-                <span class="w-2.5 h-2.5 bg-green-500 rounded-full inline-block shrink-0"></span>
-                Active
-              </span>
-            </div>
-          </div>
         </div>
-
-      </div>
-
-      <!-- Empty State -->
-      <div *ngIf="chefs.length === 0"
-        class="text-center py-16 text-gray-300 font-bold uppercase tracking-widest text-[10px]">
-        No chefs available.
-      </div>
-    </div>
-
-    <!-- Sticky "Review Order" bar — slides up when primary is selected -->
-    <div *ngIf="primaryChef" class="fixed bottom-[60px] left-0 right-0 z-50 px-4 pb-2">
-      <div class="bg-[#1a0800] rounded-[2rem] px-5 py-4 flex items-center justify-between shadow-2xl shadow-black/40">
-        <div class="text-left">
-          <span class="text-[7px] text-orange-300 font-black uppercase tracking-[0.2em] leading-none block">Assigned Team</span>
-          <span class="text-sm font-black text-white mt-0.5 block truncate max-w-[160px]">
-            {{ primaryChef.name }}
-            <span class="text-orange-300/70 text-[10px] font-bold">(+{{ alternateChefs.length }} alt)</span>
-          </span>
-        </div>
-        <button (click)="proceed()"
-          class="px-6 py-3 bg-[#e87f2c] hover:bg-[#af6429] text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg flex items-center gap-1.5 active:scale-95 transition-all select-none">
-          Review Order
-          <i class="bi bi-arrow-right"></i>
+        <button *ngIf="offer.guests_needed" (click)="addGuestsForOffer(offer.guests_needed, $event)"
+          class="shrink-0 px-3 py-1.5 rounded-xl bg-[#e87f2c] hover:bg-[#d06a1a] text-white text-[10px] font-black uppercase tracking-wider transition-colors">
+          Add {{ offer.guests_needed }}
         </button>
       </div>
     </div>
 
+    <!-- Chef hasn't set up a menu yet -->
+    <div *ngIf="chef.menuNotSetUp" class="rounded-2xl border border-dashed border-amber-200 bg-amber-50/70 px-4 py-3">
+      <p class="text-[12px] font-black text-amber-700 leading-snug"><i class="bi bi-hourglass-split mr-1"></i>Menu not set up yet</p>
+      <p class="text-[11px] font-medium text-amber-700/80 leading-snug mt-1">This chef hasn't added the dishes they cook, so we can't price your menu yet.</p>
+    </div>
+
+    <!-- Can't cook everything selected -->
+    <div *ngIf="!chef.offersFullMenu && !chef.menuNotSetUp" class="space-y-2">
+      <span class="inline-block px-2.5 py-1 rounded-lg bg-red-50 text-red-500 text-[10px] font-black">
+        Cooks {{ chef.menuPricing.offered_count }} of {{ chef.menuPricing.total_count }} dishes
+      </span>
+      <p class="text-[11px] font-medium text-red-500 leading-snug">Doesn't cook: {{ chef.menuPricing.missing.join(', ') }}</p>
+    </div>
+  </ng-container>
+
+  <!-- No menu chosen yet: show the chef's offers -->
+  <ng-template #noMenuPrice>
+    <div class="space-y-1.5">
+      <p *ngIf="chef.describe" class="text-[12px] text-gray-500 font-medium leading-snug line-clamp-2">{{ chef.describe }}</p>
+      <p *ngFor="let o of chef.offers | slice:0:2" class="inline-flex items-center gap-1.5 mr-1.5 px-2 py-1 rounded-lg bg-orange-50 text-[#c2410c] text-[10px] font-bold">
+        <i class="bi bi-gift-fill"></i>{{ $any(o).label }}
+      </p>
+    </div>
+  </ng-template>
+</ng-template>
+
+<!-- ======================================================================= DESKTOP -->
+<ng-container *ngIf="!isMobile; else mobileLayout">
+  <div class="min-h-screen bg-repeat bg-center bg-[url('https://augest.wpbingosite.com/wp-content/uploads/2024/09/back-17.jpg')] pt-6 pb-32 px-4 relative">
+
+    <div *ngIf="isLoading" class="absolute inset-0 bg-white/60 backdrop-blur-sm z-50 flex flex-col items-center justify-center min-h-[400px]">
+      <div class="loader-container">
+        <div class="bhagona-loader"></div>
+        <div class="loader-ring"></div>
+      </div>
+      <p class="mt-4 text-[#e87f2c] font-black uppercase text-[10px] tracking-[0.4em] animate-pulse">Pricing your menu...</p>
+    </div>
+
+    <div *ngIf="!isLoading" class="max-w-7xl mx-auto">
+      <!-- Header banner (same as catering partners) -->
+      <section class="vs-hero">
+        <button class="vs-hero-back" (click)="goBack()" aria-label="Back">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 12H5m7 7-7-7 7-7" /></svg>
+        </button>
+        <div class="vs-hero-main">
+          <span class="vs-eyebrow">Choose your chef team</span>
+          <h1>Expert Chefs</h1>
+          <p *ngIf="heroSubtitle">{{ heroSubtitle }}</p>
+        </div>
+        <div class="vs-hero-stats">
+          <div><b>{{ chefs.length }}</b><span>Chefs</span></div>
+          <div *ngIf="selectedMenuCount"><b>{{ selectedMenuCount }}</b><span>Dishes</span></div>
+          <div *ngIf="planDays"><b>{{ planDays }}</b><span>Days</span></div>
+          <div *ngIf="planMeals"><b>{{ planMeals }}</b><span>Meals</span></div>
+          <div *ngIf="guestCount"><b>{{ guestCount }}</b><span>Guests</span></div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <div class="cs-steps">
+        <div><span class="cs-dot cs-dot-primary">1</span><p><b>Pick a primary chef</b> · your order is priced at their rates</p></div>
+        <div><span class="cs-dot">2</span><p><b>Add up to 2 alternates</b> · contacted if the primary can't take it</p></div>
+        <div><span class="cs-dot">3</span><p><b>Review your order</b> · discounts apply automatically</p></div>
+      </div>
+
+      <!-- Error -->
+      <div *ngIf="loadError" class="bg-white/90 rounded-[2rem] border border-red-100 py-14 px-6 text-center">
+        <p class="text-lg font-bold text-gray-800">We couldn't load chefs right now</p>
+        <button (click)="fetchChefs()" class="mt-5 px-8 py-3 bg-[#e87f2c] text-white rounded-xl font-bold text-sm">Try again</button>
+      </div>
+
+      <!-- Chefs grid -->
+      <div *ngIf="!loadError" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
+        <div *ngFor="let chef of chefs" (click)="quickSelect(chef)"
+          [ngClass]="{
+            'cs-card-primary': isPrimary(chef),
+            'cs-card-alt': isAlternate(chef),
+            'opacity-60 cursor-not-allowed': !canBook(chef),
+            'cursor-pointer hover:shadow-xl': canBook(chef)
+          }"
+          class="cs-card group relative rounded-[2rem] overflow-hidden shadow-sm transition-all duration-300 border-2 border-gray-100 bg-white/95 flex flex-col h-full">
+
+          <div class="relative h-56 overflow-hidden bg-orange-50/30 flex items-center justify-center">
+            <img *ngIf="chef.image" [src]="chef.image" [alt]="chef.name" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
+            <div *ngIf="!chef.image" class="flex flex-col items-center justify-center text-orange-200">
+              <i class="bi bi-person-badge text-6xl opacity-50"></i>
+            </div>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent"></div>
+
+            <!-- Role badge -->
+            <span *ngIf="isPrimary(chef)" class="cs-badge cs-badge-primary"><i class="bi bi-star-fill"></i> Primary chef</span>
+            <span *ngIf="isAlternate(chef)" class="cs-badge cs-badge-alt"><i class="bi bi-arrow-repeat"></i> Alternate {{ alternateIndex(chef) + 1 }}</span>
+            <span *ngIf="!isPrimary(chef) && !isAlternate(chef) && chef.offers?.length" class="cs-badge cs-badge-offer"><i class="bi bi-gift-fill"></i> {{ chef.offers.length }} offer{{ chef.offers.length > 1 ? 's' : '' }}</span>
+            <!-- Subscription plan -->
+            <span *ngIf="chef.plan" [ngClass]="planBadgeClass(chef.plan)" [title]="chef.plan.name + ' partner'"
+              class="absolute top-3.5 right-3.5 z-[2] inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-[10px] font-extrabold uppercase tracking-wider shadow-lg">
+              <i class="bi bi-gem"></i> {{ chef.plan.name }}
+            </span>
+
+            <div class="absolute bottom-4 left-4 right-4 flex justify-between items-end gap-3">
+              <div class="min-w-0">
+                <p class="text-orange-300 font-black uppercase text-[8px] tracking-[0.2em] mb-0.5 truncate">{{ chef.cuisine }}</p>
+                <h3 class="text-xl font-bold text-white leading-tight truncate">{{ chef.name }}</h3>
+                <p *ngIf="chef.experienceLabel" class="text-[10px] font-bold text-white/70 mt-0.5"><i class="bi bi-award"></i> {{ chef.experienceLabel }} experience</p>
+              </div>
+              <div class="bg-white/20 backdrop-blur-md px-2 py-0.5 rounded-lg flex items-center gap-1.5 border border-white/30 shrink-0">
+                <span class="text-yellow-400 text-sm">★</span>
+                <span class="font-bold text-white text-[11px]">{{ chef.rating }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-6 space-y-4 flex flex-col flex-grow">
+            <div class="flex-grow">
+              <ng-container *ngTemplateOutlet="priceBlock; context: { $implicit: chef }"></ng-container>
+            </div>
+
+            <!-- Actions -->
+            <div *ngIf="canBook(chef)" class="grid grid-cols-2 gap-2 pt-1">
+              <button (click)="isPrimary(chef) ? remove(chef, $event) : setPrimary(chef, $event)"
+                [ngClass]="isPrimary(chef) ? 'bg-[#e87f2c] text-white' : 'bg-gray-900 text-white hover:bg-[#e87f2c]'"
+                class="py-3 rounded-xl font-black uppercase text-[9px] tracking-[0.15em] transition-all shadow-md">
+                <i class="bi" [ngClass]="isPrimary(chef) ? 'bi-check2-circle' : 'bi-star'"></i>
+                {{ isPrimary(chef) ? 'Primary ✓' : 'Set primary' }}
+              </button>
+              <button (click)="toggleAlternate(chef, $event)" [disabled]="isPrimary(chef) || (!isAlternate(chef) && alternatesFull && !!primaryChef)"
+                [ngClass]="isAlternate(chef) ? 'bg-orange-50 text-[#c2410c] border-orange-300' : 'bg-white text-gray-700 border-gray-200 hover:border-[#e87f2c] hover:text-[#e87f2c]'"
+                class="py-3 rounded-xl font-black uppercase text-[9px] tracking-[0.15em] transition-all border-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                <i class="bi" [ngClass]="isAlternate(chef) ? 'bi-x-circle' : 'bi-plus-circle'"></i>
+                {{ isAlternate(chef) ? 'Remove alt' : 'Alternate' }}
+              </button>
+            </div>
+            <div *ngIf="!canBook(chef)" class="w-full py-3.5 bg-gray-100 text-gray-400 rounded-xl font-black uppercase text-[9px] tracking-[0.2em] text-center">
+              {{ chef.menuNotSetUp ? 'Menu coming soon' : 'Menu not fully available' }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty -->
+      <div *ngIf="!loadError && chefs.length === 0" class="bg-white/90 rounded-[2rem] border border-gray-100 shadow-sm py-16 px-6 text-center">
+        <p class="text-lg font-bold text-gray-800 main-font">No chefs available yet</p>
+        <p class="text-sm text-gray-500 mt-2">Please check back soon, or book a catering partner instead.</p>
+        <button (click)="goBack()" class="mt-6 px-8 py-3 bg-orange-50 text-[#e87f2c] hover:bg-[#e87f2c] hover:text-white rounded-xl font-bold text-sm transition-all">Go Back</button>
+      </div>
+    </div>
+
+    <!-- Sticky team bar -->
+    <div *ngIf="!isLoading && chefs.length" class="cs-teambar">
+      <div class="cs-team">
+        <div class="cs-slot" [class.cs-slot-filled]="primaryChef">
+          <div class="cs-avatar cs-avatar-primary">
+            <img *ngIf="primaryChef?.image" [src]="primaryChef.image" alt="">
+            <i *ngIf="primaryChef && !primaryChef.image" class="bi bi-person-fill"></i>
+            <i *ngIf="!primaryChef" class="bi bi-star"></i>
+          </div>
+          <div class="min-w-0">
+            <span>Primary</span>
+            <b>{{ primaryChef?.name || 'Not chosen' }}</b>
+          </div>
+        </div>
+        <div *ngFor="let i of [0, 1]" class="cs-slot" [class.cs-slot-filled]="alternateChefs[i]">
+          <div class="cs-avatar">
+            <img *ngIf="alternateChefs[i]?.image" [src]="alternateChefs[i].image" alt="">
+            <i *ngIf="alternateChefs[i] && !alternateChefs[i].image" class="bi bi-person-fill"></i>
+            <i *ngIf="!alternateChefs[i]" class="bi bi-plus"></i>
+          </div>
+          <div class="min-w-0">
+            <span>Alternate {{ i + 1 }}</span>
+            <b>{{ alternateChefs[i]?.name || 'Optional' }}</b>
+          </div>
+          <button *ngIf="alternateChefs[i]" (click)="remove(alternateChefs[i])" class="cs-slot-x" aria-label="Remove"><i class="bi bi-x"></i></button>
+        </div>
+      </div>
+      <div class="cs-team-total" *ngIf="primaryChef">
+        <ng-container *ngIf="primaryChef.summary; else ppOnly">
+          <span>Cooking total</span>
+          <b>₹{{ primaryChef.summary.total_after_discount | number:'1.0-0' }}</b>
+        </ng-container>
+        <ng-template #ppOnly>
+          <ng-container *ngIf="primaryChef.pricePerPlate"><span>Per person</span><b>₹{{ primaryChef.pricePerPlate | number:'1.0-0' }}</b></ng-container>
+        </ng-template>
+      </div>
+      <button (click)="proceed()" [disabled]="!primaryChef" class="cs-continue">
+        {{ hasMenu ? 'Review Order' : 'Plan your menu' }}
+        <i class="bi bi-arrow-right"></i>
+      </button>
+    </div>
+  </div>
+</ng-container>
+
+<!-- ======================================================================= MOBILE -->
+<ng-template #mobileLayout>
+  <div class="min-h-screen bg-[#FDF9F4] pt-6 pb-44 px-4 font-sans flex flex-col">
+    <div class="flex items-center justify-between mb-6">
+      <button (click)="goBack()" class="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-sm border border-gray-100 text-gray-500 active:scale-90 transition-transform">
+        <i class="bi bi-arrow-left"></i>
+      </button>
+      <span class="text-[10px] font-black uppercase tracking-[0.2em] text-[#964F08] bg-[#FFF0EC] px-5 py-2 rounded-full border border-orange-100/60">Step 3 of 4</span>
+      <div class="w-10 h-10"></div>
+    </div>
+
+    <div class="mb-4 text-left">
+      <h1 class="text-[28px] font-black text-[#1a0800] leading-tight tracking-tight">Choose your Chefs</h1>
+      <p class="text-[11px] font-semibold text-[#964F08]/70 mt-1">1 primary chef + up to 2 alternates. Priced at your primary chef's rates.</p>
+      <div class="flex gap-2 mt-3 flex-wrap" *ngIf="selectedMenuCount || guestCount">
+        <span *ngIf="selectedMenuCount" class="px-2.5 py-1 rounded-full bg-white border border-orange-100 text-[10px] font-black text-[#964F08]">{{ selectedMenuCount }} dishes</span>
+        <span *ngIf="guestCount" class="px-2.5 py-1 rounded-full bg-white border border-orange-100 text-[10px] font-black text-[#964F08]">{{ guestCount }} guests</span>
+        <span *ngIf="planDays" class="px-2.5 py-1 rounded-full bg-white border border-orange-100 text-[10px] font-black text-[#964F08]">{{ planDays }} days</span>
+      </div>
+    </div>
+
+    <div *ngIf="isLoading" class="py-16 flex justify-center">
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-[#e87f2c]"></div>
+    </div>
+
+    <div *ngIf="!isLoading && loadError" class="text-center py-12">
+      <p class="text-sm font-bold text-gray-600">Couldn't load chefs.</p>
+      <button (click)="fetchChefs()" class="mt-3 px-6 py-2.5 rounded-full bg-[#7B3F00] text-white text-xs font-black">Try again</button>
+    </div>
+
+    <div *ngIf="!isLoading && !loadError" class="space-y-3 text-left">
+      <div *ngFor="let chef of chefs" (click)="quickSelect(chef)"
+        class="bg-white rounded-3xl p-4 border transition-all duration-200 relative select-none"
+        [ngClass]="{
+          'border-[#964F08] shadow-md shadow-orange-100/60': isPrimary(chef),
+          'border-orange-300 shadow-sm': isAlternate(chef),
+          'border-gray-100 shadow-sm': !isPrimary(chef) && !isAlternate(chef),
+          'opacity-60': !canBook(chef)
+        }">
+        <div class="flex items-center gap-4">
+          <div class="relative shrink-0">
+            <div class="w-[68px] h-[68px] rounded-2xl overflow-hidden bg-gray-100">
+              <img *ngIf="chef.image" [src]="chef.image" [alt]="chef.name" class="w-full h-full object-cover">
+              <div *ngIf="!chef.image" class="w-full h-full flex items-center justify-center bg-orange-50"><i class="bi bi-person-badge text-2xl text-orange-200"></i></div>
+            </div>
+            <div class="absolute -bottom-1.5 -left-1 bg-[#1a0800] text-white px-2 py-0.5 rounded-full flex items-center gap-0.5 shadow-md z-10">
+              <span class="text-yellow-400 text-[9px] leading-none">★</span>
+              <span class="text-[9px] font-black leading-none">{{ chef.rating }}</span>
+            </div>
+          </div>
+          <div class="flex-grow min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h3 class="text-[15px] font-black text-[#1a0800] leading-tight truncate">{{ chef.name }}</h3>
+              <span *ngIf="isPrimary(chef)" class="shrink-0 px-1.5 py-0.5 rounded-md bg-[#964F08] text-white text-[8px] font-black uppercase">Primary</span>
+              <span *ngIf="isAlternate(chef)" class="shrink-0 px-1.5 py-0.5 rounded-md bg-orange-100 text-[#c2410c] text-[8px] font-black uppercase">Alt {{ alternateIndex(chef) + 1 }}</span>
+            </div>
+            <p class="text-[8px] font-black text-[#e87f2c] uppercase tracking-[0.14em] mt-0.5 truncate">
+              <span *ngIf="chef.plan" [ngClass]="planBadgeClass(chef.plan)" class="inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded-md mr-1 tracking-wider"><i class="bi bi-gem"></i> {{ chef.plan.name }}</span>{{ chef.cuisine }}<span *ngIf="chef.experienceLabel"> · {{ chef.experienceLabel }}</span>
+            </p>
+
+            <div class="border-t border-gray-100 mt-2 pt-2">
+              <ng-container *ngIf="chef.menuPricing; else mPlain">
+                <ng-container *ngIf="chef.offersFullMenu">
+                  <div *ngIf="chef.summary; else mPerPlate" class="flex items-baseline gap-1.5 flex-wrap">
+                    <span class="text-[15px] font-black text-[#1a0800] leading-tight">₹{{ chef.summary.total_after_discount | number:'1.0-0' }}</span>
+                    <span *ngIf="chef.summary.applied" class="text-[10px] font-bold text-gray-400 line-through">₹{{ chef.summary.subtotal | number:'1.0-0' }}</span>
+                    <span class="text-[9px] font-bold text-gray-400">{{ chef.summary.meal_plan ? '· full meal plan' : '· ₹' + (chef.pricePerPlate | number:'1.0-0') + '/person × ' + chef.summary.guests }}</span>
+                  </div>
+                  <ng-template #mPerPlate>
+                    <p class="text-[13px] font-black text-[#1a0800] leading-tight">₹{{ chef.pricePerPlate | number:'1.0-2' }}<span class="text-[10px] font-bold text-gray-400"> / person</span></p>
+                  </ng-template>
+                  <p *ngIf="chef.summary?.applied" class="text-[10px] font-bold text-green-600 leading-snug mt-0.5">
+                    <i class="bi bi-tag-fill"></i> Save ₹{{ chef.summary.discount_amount | number:'1.0-0' }} · {{ chef.summary.rule.value }}
+                  </p>
+                </ng-container>
+                <p *ngIf="chef.menuNotSetUp" class="text-[10px] font-bold text-amber-600 leading-snug">Menu not set up yet</p>
+                <p *ngIf="!chef.offersFullMenu && !chef.menuNotSetUp" class="text-[10px] font-bold text-red-500 leading-snug line-clamp-2">Doesn't cook: {{ chef.menuPricing.missing.join(', ') }}</p>
+              </ng-container>
+              <ng-template #mPlain>
+                <p class="text-[11px] text-gray-400 font-medium leading-snug line-clamp-2">{{ chef.describe || 'Fresh on-site cooking at your venue' }}</p>
+              </ng-template>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="chef.summary?.upcoming?.length && canBook(chef)" class="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-orange-50 px-2.5 py-1.5">
+          <p class="text-[10px] font-bold text-[#c2410c] leading-snug"><i class="bi bi-gift-fill"></i> {{ chef.summary.upcoming[0].message }}</p>
+          <button *ngIf="chef.summary.upcoming[0].guests_needed" (click)="addGuestsForOffer(chef.summary.upcoming[0].guests_needed, $event)"
+            class="shrink-0 px-2 py-1 rounded-lg bg-[#964F08] text-white text-[9px] font-black uppercase">Add {{ chef.summary.upcoming[0].guests_needed }}</button>
+        </div>
+
+        <div *ngIf="canBook(chef)" class="grid grid-cols-2 gap-2 mt-3">
+          <button (click)="isPrimary(chef) ? remove(chef, $event) : setPrimary(chef, $event)"
+            [ngClass]="isPrimary(chef) ? 'bg-[#964F08] text-white' : 'bg-[#FFF0EC] text-[#964F08]'"
+            class="py-2 rounded-xl text-[10px] font-black uppercase tracking-wider">
+            {{ isPrimary(chef) ? 'Primary ✓' : 'Set primary' }}
+          </button>
+          <button (click)="toggleAlternate(chef, $event)" [disabled]="isPrimary(chef) || (!isAlternate(chef) && alternatesFull && !!primaryChef)"
+            [ngClass]="isAlternate(chef) ? 'bg-orange-100 text-[#c2410c] border-orange-300' : 'bg-white text-gray-600 border-gray-200'"
+            class="py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border disabled:opacity-40">
+            {{ isAlternate(chef) ? 'Remove alt' : '+ Alternate' }}
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="chefs.length === 0" class="text-center py-16 text-gray-300 font-bold uppercase tracking-widest text-[10px]">No chefs available.</div>
+    </div>
+
+    <!-- Sticky team + continue -->
+    <div class="fixed bottom-[60px] left-0 right-0 z-50 px-4 pb-2">
+      <div *ngIf="primaryChef" class="mb-2 bg-white rounded-2xl border border-orange-100 shadow-lg px-3 py-2 flex items-center gap-2">
+        <div class="flex -space-x-2">
+          <div *ngFor="let c of [primaryChef].concat(alternateChefs); let i = index" class="w-8 h-8 rounded-full border-2 overflow-hidden bg-orange-50 flex items-center justify-center"
+            [ngClass]="i === 0 ? 'border-[#964F08]' : 'border-white'">
+            <img *ngIf="c.image" [src]="c.image" class="w-full h-full object-cover" alt="">
+            <i *ngIf="!c.image" class="bi bi-person-fill text-orange-300 text-xs"></i>
+          </div>
+        </div>
+        <p class="text-[11px] font-bold text-gray-600 flex-1 min-w-0 truncate">
+          <b class="text-[#1a0800]">{{ primaryChef.name }}</b><span *ngIf="alternateChefs.length"> + {{ alternateChefs.length }} alt</span>
+        </p>
+        <b *ngIf="primaryChef.summary" class="text-[13px] font-black text-[#1a0800]">₹{{ primaryChef.summary.total_after_discount | number:'1.0-0' }}</b>
+      </div>
+      <button (click)="proceed()" [disabled]="!primaryChef"
+        class="w-full py-4 rounded-full font-black text-[14px] flex items-center justify-center gap-2 transition-all duration-200 select-none"
+        [ngClass]="primaryChef ? 'bg-[#7B3F00] text-white shadow-xl shadow-orange-900/30 active:scale-95' : 'bg-[#7B3F00]/25 text-[#7B3F00]/50 cursor-not-allowed'">
+        {{ hasMenu ? 'Continue' : 'Plan your menu' }} <i class="bi bi-arrow-right"></i>
+      </button>
+    </div>
   </div>
 </ng-template>
+
+<!-- Toast -->
+<div *ngIf="toast" class="cs-toast"><i class="bi bi-check-circle-fill"></i> {{ toast }}</div>

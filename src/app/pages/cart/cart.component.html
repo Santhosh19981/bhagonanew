@@ -54,7 +54,7 @@
                                   <div *ngIf="vendor" class="flex items-center gap-3 pb-2 border-b border-gray-100">
                                       <img *ngIf="vendor.image" [src]="vendor.image" class="w-9 h-9 rounded-xl object-cover">
                                       <div class="min-w-0">
-                                          <p class="text-[9px] font-black text-[#e87f2c] uppercase tracking-widest">Catering partner</p>
+                                          <p class="text-[9px] font-black text-[#e87f2c] uppercase tracking-widest">{{ partnerLabel }}</p>
                                           <p class="font-bold text-gray-800 truncate">{{ vendor.businessname || vendor.name }}</p>
                                       </div>
                                   </div>
@@ -71,7 +71,7 @@
                                       <span class="font-black text-gray-900">
                                           {{ guests | number }}
                                           <button *ngIf="eventBooking.eventId && !mealPlan" [routerLink]="['/event-details', eventBooking.eventId]"
-                                              [queryParams]="{ returnTo: 'vendor-selection' }"
+                                              [queryParams]="{ returnTo: partnerPage }"
                                               class="ml-2 text-[10px] font-black text-[#e87f2c] hover:underline uppercase">Edit</button>
                                       </span>
                                   </div>
@@ -98,7 +98,7 @@
                                       <span class="font-black text-gray-700 uppercase text-[10px] tracking-widest">{{ mealPlan ? 'Food total' : 'Total for ' + (guests | number) + ' guests' }}</span>
                                       <span class="font-black text-gray-900 text-base">₹{{ (eventTotal - discountAmount) | number:'1.0-0' }}</span>
                                   </div>
-                                  <p class="text-[10px] text-gray-400 font-medium">Service fee (5%) &amp; GST (18%) shown in the order summary</p>
+                                  <p class="text-[10px] text-gray-400 font-medium">Service fee &amp; taxes are added in the order summary</p>
                               </div>
                           </div>
 
@@ -126,8 +126,12 @@
                                       class="w-8 h-8 rounded-full border-2 border-white overflow-hidden shadow-sm -ml-2 first:ml-0">
                                       <img [src]="$any(chef).image" class="w-full h-full object-cover">
                                   </div>
-                                  <p class="text-[10px] text-gray-500 font-bold italic ml-2">Professionals allocated for
-                                      event</p>
+                                  <p class="text-[10px] text-gray-500 font-bold italic ml-2">
+                                      <ng-container *ngIf="isChefOrder; else profDefault">
+                                          {{ vendor?.name }} (primary)<span *ngIf="alternateChefs.length"> · alternates: <ng-container *ngFor="let a of alternateChefs; let last = last">{{ a.name }}{{ last ? '' : ', ' }}</ng-container></span>
+                                      </ng-container>
+                                      <ng-template #profDefault>Professionals allocated for event</ng-template>
+                                  </p>
                               </div>
                           </div>
                       </div>
@@ -147,7 +151,27 @@
                           </div>
                           <h2
                               class="text-xl font-bold text-gray-900 main-font bg-gray-100 px-4 py-1.5 rounded-lg border-l-4 border-blue-500">
-                              Selected Services</h2>
+                              {{ serviceName }}</h2>
+                          <button (click)="editServiceItems()" class="ml-auto text-[10px] font-black text-[#e87f2c] uppercase tracking-wider hover:underline">
+                              <i class="bi bi-pencil-square"></i> Edit items
+                          </button>
+                      </div>
+
+                      <!-- Partner for this service order -->
+                      <div *ngIf="servicePartner" class="mb-5 flex items-center gap-3 rounded-2xl bg-gray-50 px-4 py-3">
+                          <img *ngIf="servicePartner.image" [src]="servicePartner.image" class="w-10 h-10 rounded-xl object-cover">
+                          <div *ngIf="!servicePartner.image" class="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-orange-300"><i class="bi bi-shop"></i></div>
+                          <div class="min-w-0 flex-1">
+                              <p class="text-[9px] font-black text-[#e87f2c] uppercase tracking-widest">Service partner</p>
+                              <p class="text-sm font-bold text-gray-800 truncate">{{ servicePartner.businessname || servicePartner.name }}</p>
+                          </div>
+                          <span *ngIf="serviceOrder?.date" class="text-[11px] font-bold text-gray-500 whitespace-nowrap"><i class="bi bi-calendar-event"></i> {{ serviceOrder.date | date:'mediumDate' }}</span>
+                          <button (click)="chooseServicePartner()" class="text-[10px] font-black text-gray-500 hover:text-[#e87f2c] uppercase tracking-wider">Change</button>
+                      </div>
+                      <div *ngIf="!servicePartner" class="mb-5 flex items-center gap-3 rounded-2xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3">
+                          <i class="bi bi-shop text-xl text-amber-600"></i>
+                          <p class="flex-1 text-[12px] font-bold text-amber-800 leading-snug">Choose a partner for these items to see their final prices and offers.</p>
+                          <button (click)="chooseServicePartner()" class="px-4 py-2 rounded-xl bg-[#e87f2c] text-white text-[11px] font-black uppercase tracking-wider">Compare partners</button>
                       </div>
 
                       <div class="space-y-6">
@@ -196,11 +220,24 @@
                                       </div>
 
                                       <div class="text-right sm:w-20">
-                                          <p class="font-black text-[#e87f2c] text-sm">₹{{item.price * item.quantity}}</p>
+                                          <p *ngIf="servicePartner" class="font-black text-[#e87f2c] text-sm">₹{{ item.price * item.quantity | number:'1.0-2' }}</p>
+                                          <p *ngIf="!servicePartner" class="text-[10px] font-bold text-gray-400 leading-tight">Priced by partner</p>
                                       </div>
                                   </div>
                               </div>
                           </div>
+                      </div>
+                  </div>
+
+                  <!-- Service order: discount + offers to unlock -->
+                  <div *ngIf="serviceCart.length > 0 && (serviceDiscountAmount > 0 || serviceUpcoming.length)" class="space-y-2 -mt-2">
+                      <div *ngIf="serviceDiscountAmount > 0" class="flex justify-between items-center text-sm text-green-700 bg-green-50 border border-green-200 rounded-2xl px-4 py-2.5">
+                          <span class="font-bold"><i class="bi bi-tag-fill"></i> {{ serviceName }} discount <span class="font-semibold">({{ serviceDiscountLabel }})</span></span>
+                          <span class="font-black">−₹{{ serviceDiscountAmount | number:'1.0-0' }}</span>
+                      </div>
+                      <div *ngFor="let offer of serviceUpcoming" class="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-orange-200 bg-orange-50/70 px-4 py-2.5">
+                          <p class="text-[12px] font-bold text-[#c2410c]"><i class="bi bi-gift-fill mr-1"></i>{{ offer.message }}</p>
+                          <button (click)="editServiceItems()" class="shrink-0 px-3 py-1.5 rounded-xl bg-[#e87f2c] text-white text-[10px] font-black uppercase tracking-wider">Add items</button>
                       </div>
                   </div>
 
@@ -231,7 +268,7 @@
                       </h2>
 
                       <div class="space-y-6 mb-10">
-                          <div class="flex justify-between items-center group">
+                          <div *ngIf="hasEventMenu" class="flex justify-between items-center group">
                               <span class="text-white/40 font-bold group-hover:text-white transition-colors">Event
                                   Total</span>
                               <span class="text-white font-black">₹{{eventTotal | number:'1.0-0'}}</span>
@@ -242,16 +279,16 @@
                               <span class="text-green-400 font-black">−₹{{ discountAmount | number:'1.0-0' }}</span>
                           </div>
                           <div *ngIf="serviceTotal > 0" class="flex justify-between items-center group">
-                              <span class="text-white/40 font-bold group-hover:text-white transition-colors">Other Services</span>
+                              <span class="text-white/40 font-bold group-hover:text-white transition-colors truncate pr-3">{{ serviceName }}</span>
                               <span class="text-white font-black">₹{{serviceTotal | number:'1.0-0'}}</span>
                           </div>
-                          <div class="flex justify-between items-center group">
-                              <span class="text-white/40 font-bold group-hover:text-white transition-colors">Service Fee <span class="text-[10px] opacity-60 ml-1">5%</span></span>
-                              <span class="text-white font-black">₹{{serviceFee | number:'1.0-0'}}</span>
+                          <div *ngIf="serviceDiscountAmount > 0" class="flex justify-between items-center rounded-xl bg-green-500/15 border border-green-400/30 px-3 py-2 -mx-3">
+                              <span class="text-green-400 font-bold">Service discount</span>
+                              <span class="text-green-400 font-black">−₹{{ serviceDiscountAmount | number:'1.0-0' }}</span>
                           </div>
                           <div class="flex justify-between items-center group">
-                              <span class="text-white/40 font-bold group-hover:text-white transition-colors">GST <span class="text-[10px] opacity-60 ml-1">18%</span></span>
-                              <span class="text-white font-black">₹{{gst | number:'1.0-0'}}</span>
+                              <span class="text-white/40 font-bold group-hover:text-white transition-colors">Service fee &amp; taxes</span>
+                              <span class="text-white font-black">₹{{ serviceFee + gst | number:'1.0-0' }}</span>
                           </div>
                           <div class="pt-4 border-t border-white/10 flex justify-between items-end">
                               <div>
@@ -356,7 +393,7 @@
         <!-- Catering order details -->
         <div *ngIf="hasEventMenu" class="px-5 py-4 border-t border-gray-50 space-y-2 text-[11px]">
           <div *ngIf="vendor" class="flex justify-between gap-3">
-            <span class="text-gray-400 font-bold">Partner</span>
+            <span class="text-gray-400 font-bold">{{ isChefOrder ? 'Primary chef' : 'Partner' }}</span>
             <span class="font-bold text-gray-800 truncate">{{ vendor.businessname || vendor.name }}</span>
           </div>
           <div *ngIf="eventBooking.eventDate" class="flex justify-between">
@@ -368,7 +405,7 @@
             <span class="font-black text-gray-900">
               {{ guests | number }}
               <button *ngIf="eventBooking.eventId && !mealPlan" [routerLink]="['/event-details', eventBooking.eventId]"
-                [queryParams]="{ returnTo: 'vendor-selection' }"
+                [queryParams]="{ returnTo: partnerPage }"
                 class="ml-1.5 text-[9px] font-black text-[#964F08] uppercase">Edit</button>
             </span>
           </div>
@@ -401,7 +438,7 @@
             class="w-7 h-7 rounded-full border-2 border-white overflow-hidden shadow-sm -ml-2 first:ml-0">
             <img [src]="$any(chef).image" class="w-full h-full object-cover">
           </div>
-          <p class="text-[9px] text-gray-500 font-bold italic ml-2">Expert team assigned</p>
+          <p class="text-[9px] text-gray-500 font-bold italic ml-2 truncate">{{ isChefOrder ? (vendor?.name + ' (primary)' + (alternateChefs.length ? ' + ' + alternateChefs.length + ' alternate' + (alternateChefs.length > 1 ? 's' : '') : '')) : 'Expert team assigned' }}</p>
         </div>
       </div>
 
@@ -415,10 +452,24 @@
             <i class="bi bi-box-seam-fill"></i>
           </div>
           <div>
-            <h3 class="text-xs font-black text-gray-800">Selected Services</h3>
+            <h3 class="text-xs font-black text-gray-800">{{ serviceName }}</h3>
             <p class="text-[8px] text-gray-400 font-bold uppercase tracking-wider">{{ serviceCart.length }} item(s)</p>
           </div>
+          <button (click)="editServiceItems()" class="ml-auto text-[9px] font-black text-[#964F08] uppercase">Edit</button>
         </div>
+        <div *ngIf="servicePartner" class="flex items-center gap-2.5 px-5 py-3 bg-orange-50/40 border-b border-gray-50">
+          <img *ngIf="servicePartner.image" [src]="servicePartner.image" class="w-8 h-8 rounded-lg object-cover">
+          <div class="min-w-0 flex-1">
+            <p class="text-[8px] font-black text-[#e87f2c] uppercase tracking-widest">Partner</p>
+            <p class="text-[12px] font-bold text-gray-800 truncate">{{ servicePartner.businessname || servicePartner.name }}</p>
+          </div>
+          <button (click)="chooseServicePartner()" class="text-[9px] font-black text-gray-500 uppercase">Change</button>
+        </div>
+        <button *ngIf="!servicePartner" (click)="chooseServicePartner()" class="w-full flex items-center gap-2 px-5 py-3 bg-amber-50 border-b border-amber-100 text-left">
+          <i class="bi bi-shop text-amber-600"></i>
+          <span class="flex-1 text-[11px] font-bold text-amber-800">Choose a partner to get final prices</span>
+          <i class="bi bi-arrow-right text-amber-700"></i>
+        </button>
 
         <!-- Service Items -->
         <div class="divide-y divide-gray-50">
@@ -437,7 +488,8 @@
               </div>
             </div>
             <div class="text-right shrink-0 flex flex-col items-end gap-2">
-              <p class="text-sm font-black text-[#3d1200]">₹{{ item.price * item.quantity }}</p>
+              <p *ngIf="servicePartner" class="text-sm font-black text-[#3d1200]">₹{{ item.price * item.quantity | number:'1.0-2' }}</p>
+              <p *ngIf="!servicePartner" class="text-[10px] font-bold text-gray-400">Priced by partner</p>
               <button (click)="deleteFromServiceCart(item)" class="w-6 h-6 bg-red-50 rounded-lg flex items-center justify-center text-red-400 active:scale-90 transition-transform">
                 <i class="bi bi-trash3 text-[10px]"></i>
               </button>
@@ -448,7 +500,7 @@
 
       <!-- Totals Summary Card -->
       <div class="bg-white rounded-[2rem] border border-orange-50/50 shadow-sm p-5 space-y-2.5">
-        <div class="flex justify-between items-center text-xs">
+        <div *ngIf="hasEventMenu" class="flex justify-between items-center text-xs">
           <span class="font-bold text-gray-400">Event Total</span>
           <span class="font-black text-gray-700">₹{{ eventTotal | number:'1.0-0' }}</span>
         </div>
@@ -457,16 +509,20 @@
           <span class="font-black text-green-600">−₹{{ discountAmount | number:'1.0-0' }}</span>
         </div>
         <div *ngIf="serviceTotal > 0" class="flex justify-between items-center text-xs">
-          <span class="font-bold text-gray-400">Other Services</span>
+          <span class="font-bold text-gray-400 truncate pr-2">{{ serviceName }}</span>
           <span class="font-black text-gray-700">₹{{ serviceTotal | number:'1.0-0' }}</span>
         </div>
-        <div class="flex justify-between items-center text-xs">
-          <span class="font-bold text-gray-400">Service Fee <span class="text-[9px] opacity-70">5%</span></span>
-          <span class="font-black text-gray-700">₹{{ serviceFee | number:'1.0-0' }}</span>
+        <div *ngIf="serviceDiscountAmount > 0" class="flex justify-between items-center text-xs bg-green-50 border border-green-200 rounded-xl px-2.5 py-1.5">
+          <span class="font-bold text-green-600">Service discount</span>
+          <span class="font-black text-green-600">−₹{{ serviceDiscountAmount | number:'1.0-0' }}</span>
+        </div>
+        <div *ngFor="let offer of serviceUpcoming" class="flex items-center justify-between gap-2 rounded-xl bg-orange-50 px-2.5 py-1.5">
+          <p class="text-[10px] font-bold text-[#c2410c] leading-snug"><i class="bi bi-gift-fill"></i> {{ offer.message }}</p>
+          <button (click)="editServiceItems()" class="shrink-0 px-2 py-1 rounded-lg bg-[#964F08] text-white text-[9px] font-black uppercase">Add</button>
         </div>
         <div class="flex justify-between items-center text-xs">
-          <span class="font-bold text-gray-400">GST <span class="text-[9px] opacity-70">18%</span></span>
-          <span class="font-black text-gray-700">₹{{ gst | number:'1.0-0' }}</span>
+          <span class="font-bold text-gray-400">Service fee &amp; taxes</span>
+          <span class="font-black text-gray-700">₹{{ serviceFee + gst | number:'1.0-0' }}</span>
         </div>
         <div class="pt-2.5 mt-1 border-t border-dashed border-orange-100 flex justify-between items-center">
           <span class="text-[8px] font-black text-gray-400 uppercase tracking-widest">Grand Total</span>
@@ -483,7 +539,7 @@
         <div class="pl-1">
           <span class="text-[7px] text-orange-400 font-black uppercase tracking-widest leading-none block">Grand Total</span>
           <span class="text-xl font-black text-white mt-0.5 block">₹{{ grandTotal | number:'1.0-0' }}</span>
-          <span class="text-[7px] text-gray-500 font-bold tracking-normal leading-none block mt-0.5">Incl. GST & Fees</span>
+          <span class="text-[7px] text-gray-500 font-bold tracking-normal leading-none block mt-0.5">Incl. fees &amp; taxes</span>
         </div>
         <button (click)="checkout()"
           class="px-7 py-3.5 bg-[#e87f2c] hover:bg-[#af6429] text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg flex items-center gap-1.5 active:scale-95 transition-all select-none">

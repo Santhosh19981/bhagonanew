@@ -27,59 +27,35 @@
               <div class="vs-hero-stats">
                   <div><b>{{ vendors.length }}</b><span>Partners</span></div>
                   <div *ngIf="isCateringFlow && selectedMenuCount"><b>{{ selectedMenuCount }}</b><span>Dishes</span></div>
+                  <div *ngIf="!isCateringFlow && serviceCartItems.length"><b>{{ serviceCartItems.length }}</b><span>Items</span></div>
+                  <div *ngIf="!isCateringFlow && serviceCartQty"><b>{{ serviceCartQty }}</b><span>Qty</span></div>
                   <div *ngIf="planDays"><b>{{ planDays }}</b><span>Days</span></div>
                   <div *ngIf="planMeals"><b>{{ planMeals }}</b><span>Meals</span></div>
                   <div *ngIf="isCateringFlow && guestCount"><b>{{ guestCount }}</b><span>Guests</span></div>
               </div>
           </section>
 
-          <!-- Selected Service Display (Context) -->
-          <div *ngIf="selectedService && !isCateringFlow" class="mb-8" data-aos="zoom-in">
-              <div
-                  class="bg-white/95 backdrop-blur-xl rounded-[3rem] overflow-hidden shadow-2xl border border-white/50 grid grid-cols-1 lg:grid-cols-3 gap-0">
-                  <!-- Service Image -->
-                  <div class="relative h-48 lg:h-auto overflow-hidden">
-                      <img [src]="selectedService.image_data" [alt]="selectedService.name"
-                          class="w-full h-full object-cover">
-                      <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
-                      <div class="absolute top-6 left-6">
-                          <span
-                              class="bg-white/90 backdrop-blur px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-[0.3em] text-[#e87f2c] shadow-lg border border-orange-100">
-                              {{selectedService.tag || 'Service'}}
-                          </span>
-                      </div>
-                      <div class="absolute bottom-6 left-6 text-white">
-                          <h1 class="text-2xl font-bold leading-tight font-serif drop-shadow-lg">{{selectedService.name}}
-                          </h1>
-                          <div class="h-1 w-12 bg-[#e87f2c] rounded-full mt-2"></div>
-                      </div>
-                  </div>
-
-                  <!-- Service Info -->
-                  <div class="lg:col-span-2 p-8 lg:p-12 flex flex-col justify-center">
-                      <h2 class="text-3xl font-black text-gray-900 main-font mb-4">Book <span
-                              class="text-[#e87f2c]">{{selectedService.name}}</span></h2>
-                      <p class="text-base text-gray-600 font-medium leading-relaxed mb-6">{{selectedService.description}}
-                      </p>
-                      <div class="flex flex-wrap gap-3">
-                          <div
-                              class="flex items-center gap-2 px-4 py-2 bg-green-50 rounded-xl text-green-600 text-[10px] font-bold">
-                              <span class="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
-                              Premium Quality
-                          </div>
-                          <div
-                              class="flex items-center gap-2 px-4 py-2 bg-orange-50 rounded-xl text-[#e87f2c] text-[10px] font-bold">
-                              <span class="w-1.5 h-1.5 bg-orange-500 rounded-full"></span>
-                              Doorstep Delivery
-                          </div>
-                      </div>
-                  </div>
-              </div>
+          <!-- Service flow: steps -->
+          <div *ngIf="!isCateringFlow" class="cs-steps">
+              <div><span class="cs-dot cs-dot-done"><i class="bi bi-check-lg"></i></span><p><b>Pick items</b> · <a class="vs-link" (click)="goToItems()">{{ serviceCartItems.length ? 'edit your ' + serviceCartItems.length + ' items' : 'start here' }}</a></p></div>
+              <div><span class="cs-dot cs-dot-primary">2</span><p><b>Compare partners</b> · prices &amp; offers for your cart</p></div>
+              <div><span class="cs-dot">3</span><p><b>Review &amp; pay</b> · discounts apply automatically</p></div>
           </div>
+
+          <!-- Service flow without items: ask for items first -->
+          <div *ngIf="!isCateringFlow && !serviceCartItems.length" class="vs-pick">
+              <i class="bi bi-basket2"></i>
+              <div>
+                  <b>Pick your items first</b>
+                  <p>Add the items and quantities you need, then every partner here is priced for your exact cart with their offers.</p>
+              </div>
+              <button (click)="goToItems()">Pick items <i class="bi bi-arrow-right"></i></button>
+          </div>
+
           <!-- Vendors Grid -->
           <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
               <div *ngFor="let vendor of vendors" (click)="selectVendor(vendor)"
-                  [ngClass]="vendor.offersFullMenu === false ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:shadow-xl'"
+                  [ngClass]="vendor.offersFullMenu === false ? 'opacity-60 cursor-not-allowed' : ('cursor-pointer hover:shadow-xl' + (isVendorSelected(vendor) ? ' vs-card-selected' : ''))"
                   class="group relative rounded-[2rem] overflow-hidden shadow-sm transition-all duration-500 border-2 border-gray-100 bg-white/90 flex flex-col h-full"
                   data-aos="fade-up">
 
@@ -103,6 +79,12 @@
 
                       <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
 
+                      <!-- Subscription plan -->
+                      <span *ngIf="vendor.plan" [ngClass]="planBadgeClass(vendor.plan)" [title]="vendor.plan.name + ' partner'"
+                          class="absolute top-3.5 left-3.5 z-[2] inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-[10px] font-extrabold uppercase tracking-wider shadow-lg">
+                          <i class="bi bi-gem"></i> {{ vendor.plan.name }}
+                      </span>
+
                       <div class="absolute bottom-4 left-4 right-4 flex justify-between items-end">
                           <div>
                               <p class="text-orange-400 font-black uppercase text-[8px] tracking-[0.2em] mb-0.5">
@@ -125,17 +107,20 @@
                           <!-- Can serve the whole menu -->
                           <div *ngIf="vendor.offersFullMenu" class="space-y-3 flex-grow">
                               <div class="flex items-center justify-between gap-3">
-                                  <p class="text-sm font-bold text-gray-700">
+                                  <p *ngIf="isCateringFlow" class="text-sm font-bold text-gray-700">
                                       ₹{{ vendor.pricePerPlate | number:'1.0-2' }}<span class="text-xs font-semibold text-gray-400"> / plate</span>
                                   </p>
+                                  <p *ngIf="!isCateringFlow" class="text-sm font-bold text-gray-700">
+                                      ₹{{ vendor.cartTotal | number:'1.0-2' }}<span class="text-xs font-semibold text-gray-400"> for your cart</span>
+                                  </p>
                                   <span class="px-2.5 py-1 rounded-lg bg-green-50 text-green-600 text-[10px] font-black whitespace-nowrap">
-                                      All {{ vendor.menuPricing.total_count }} dishes
+                                      All {{ vendor.menuPricing.total_count }} {{ unitWord }}
                                   </span>
                               </div>
 
                               <div *ngIf="vendor.summary" class="rounded-2xl bg-gray-50 px-4 py-3">
                                   <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-                                      {{ vendor.summary.meal_plan ? 'Total for your meal plan' : 'Total for ' + (vendor.summary.guests | number) + ' guests' }}
+                                      {{ !isCateringFlow ? 'Total for your items' : (vendor.summary.meal_plan ? 'Total for your meal plan' : 'Total for ' + (vendor.summary.guests | number) + ' guests') }}
                                   </p>
                                   <div class="flex items-baseline gap-2 flex-wrap mt-0.5">
                                       <span class="text-2xl font-black text-gray-900 leading-tight">
@@ -149,7 +134,7 @@
                                       <i class="bi bi-tag-fill"></i>
                                       You save ₹{{ vendor.summary.discount_amount | number:'1.0-0' }} · {{ vendor.summary.rule.value }} on {{ vendor.summary.rule.cond }}
                                   </p>
-                                  <p class="text-[10px] text-gray-400 font-medium mt-1.5">Service fee &amp; GST added at checkout</p>
+                                  <p class="text-[10px] text-gray-400 font-medium mt-1.5">Service fee &amp; taxes added at checkout</p>
                               </div>
 
                               <!-- Offers the customer can still unlock -->
@@ -167,6 +152,10 @@
                                       class="shrink-0 px-3 py-1.5 rounded-xl bg-[#e87f2c] hover:bg-[#d06a1a] text-white text-[10px] font-black uppercase tracking-wider transition-colors">
                                       Add {{ offer.guests_needed }}
                                   </button>
+                                  <button *ngIf="!isCateringFlow && offer.amount_needed" (click)="goToItems($event)"
+                                      class="shrink-0 px-3 py-1.5 rounded-xl bg-[#e87f2c] hover:bg-[#d06a1a] text-white text-[10px] font-black uppercase tracking-wider transition-colors">
+                                      Add items
+                                  </button>
                               </div>
                           </div>
 
@@ -174,10 +163,10 @@
                           <div *ngIf="vendor.menuNotSetUp" class="flex-grow">
                               <div class="rounded-2xl border border-dashed border-amber-200 bg-amber-50/70 px-4 py-3">
                                   <p class="text-[12px] font-black text-amber-700 leading-snug">
-                                      <i class="bi bi-hourglass-split mr-1"></i>Menu not set up yet
+                                      <i class="bi bi-hourglass-split mr-1"></i>{{ isCateringFlow ? 'Menu' : 'Items' }} not set up yet
                                   </p>
                                   <p class="text-[11px] font-medium text-amber-700/80 leading-snug mt-1">
-                                      This partner hasn't added their dishes and prices, so we can't price your menu here yet.
+                                      This partner hasn't added their {{ unitWord }} and prices, so we can't price your {{ isCateringFlow ? 'menu' : 'cart' }} here yet.
                                   </p>
                               </div>
                           </div>
@@ -185,23 +174,28 @@
                           <!-- Can't serve everything selected -->
                           <div *ngIf="!vendor.offersFullMenu && !vendor.menuNotSetUp" class="space-y-2 flex-grow">
                               <span class="inline-block px-2.5 py-1 rounded-lg bg-red-50 text-red-500 text-[10px] font-black">
-                                  Serves {{ vendor.menuPricing.offered_count }} of {{ vendor.menuPricing.total_count }} dishes
+                                  Serves {{ vendor.menuPricing.offered_count }} of {{ vendor.menuPricing.total_count }} {{ unitWord }}
                               </span>
                               <p class="text-[11px] font-medium text-red-500 leading-snug">
                                   Doesn't serve: {{ vendor.menuPricing.missing.join(', ') }}
                               </p>
                           </div>
                       </ng-container>
-                      <div *ngIf="!vendor.menuPricing" class="flex-grow"></div>
+                      <div *ngIf="!vendor.menuPricing" class="flex-grow space-y-2">
+                          <p *ngIf="vendor.describe" class="text-[12px] text-gray-500 font-medium leading-snug line-clamp-2">{{ vendor.describe }}</p>
+                          <p *ngFor="let o of vendor.offers | slice:0:2" class="inline-flex items-center gap-1.5 mr-1.5 px-2 py-1 rounded-lg bg-orange-50 text-[#c2410c] text-[10px] font-bold">
+                              <i class="bi bi-gift-fill"></i>{{ $any(o).label }}
+                          </p>
+                      </div>
 
                       <div *ngIf="vendor.offersFullMenu !== false"
                           class="w-full py-3.5 bg-gray-900 text-white rounded-xl font-black uppercase text-[9px] tracking-[0.2em] transition-all border-2 border-transparent mt-2 text-center shadow-lg group-hover:bg-[#e87f2c]">
-                          <span *ngIf="isCateringFlow && selectedMenuCount">Choose Partner</span>
-                          <span *ngIf="!(isCateringFlow && selectedMenuCount)">View Menu &amp; Book</span>
+                          <span *ngIf="hasSelection">{{ isVendorSelected(vendor) ? 'Selected · Continue' : 'Choose Partner' }}</span>
+                          <span *ngIf="!hasSelection">{{ isCateringFlow ? 'View Menu &amp; Book' : 'Pick items' }}</span>
                       </div>
                       <div *ngIf="vendor.offersFullMenu === false"
                           class="w-full py-3.5 bg-gray-100 text-gray-400 rounded-xl font-black uppercase text-[9px] tracking-[0.2em] mt-2 text-center">
-                          {{ vendor.menuNotSetUp ? 'Menu coming soon' : 'Menu not fully available' }}
+                          {{ vendor.menuNotSetUp ? (isCateringFlow ? 'Menu coming soon' : 'Items coming soon') : (isCateringFlow ? 'Menu not fully available' : 'Doesn\'t have all your items') }}
                       </div>
                   </div>
               </div>
@@ -244,7 +238,7 @@
         Choose {{ vendorTitle }} Partner
       </h1>
       <p class="text-[8.5px] font-bold text-[#964F08]/50 uppercase tracking-[0.18em] mt-1.5">
-        Select a provider for your party services
+        {{ isCateringFlow ? 'Select a provider for your party services' : (serviceCartItems.length ? 'Prices & offers for your ' + serviceCartItems.length + ' items' : 'Pick your items first to compare prices') }}
       </p>
     </div>
 
@@ -252,6 +246,16 @@
     <div *ngIf="isLoading" class="py-16 flex justify-center">
       <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-[#e87f2c]"></div>
     </div>
+
+    <!-- Service flow without items -->
+    <button *ngIf="!isLoading && !isCateringFlow && !serviceCartItems.length" (click)="goToItems()"
+      class="mb-3 w-full flex items-center gap-3 rounded-2xl bg-[#FFF0EC] border border-orange-100 px-4 py-3 text-left">
+      <i class="bi bi-basket2 text-xl text-[#964F08]"></i>
+      <span class="flex-1 text-[12px] font-bold text-[#7B3F00] leading-snug">Pick your items first to see each partner's price for your cart</span>
+      <i class="bi bi-arrow-right text-[#964F08]"></i>
+    </button>
+    <button *ngIf="!isLoading && !isCateringFlow && serviceCartItems.length" (click)="goToItems()"
+      class="mb-3 text-[11px] font-black text-[#964F08] uppercase tracking-wider"><i class="bi bi-pencil-square"></i> Edit items ({{ serviceCartItems.length }})</button>
 
     <!-- Vendor List -->
     <div *ngIf="!isLoading" class="space-y-3 text-left">
@@ -291,7 +295,7 @@
           </h3>
           <!-- Cuisine tag -->
           <p class="text-[8px] font-black text-[#e87f2c] uppercase tracking-[0.14em] mt-0.5">
-            {{ vendor.cuisine || 'Multicuisine' }}
+            <span *ngIf="vendor.plan" [ngClass]="planBadgeClass(vendor.plan)" class="inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded-md mr-1 tracking-wider"><i class="bi bi-gem"></i> {{ vendor.plan.name }}</span>{{ vendor.cuisine || 'Multicuisine' }}
           </p>
           <!-- Thin divider + description -->
           <div class="border-t border-gray-100 mt-2 pt-2">
@@ -301,11 +305,12 @@
                 <div *ngIf="vendor.summary; else perPlateOnly" class="flex items-baseline gap-1.5 flex-wrap">
                   <span class="text-[15px] font-black text-[#1a0800] leading-tight">₹{{ vendor.summary.total_after_discount | number:'1.0-0' }}</span>
                   <span *ngIf="vendor.summary.applied" class="text-[10px] font-bold text-gray-400 line-through">₹{{ vendor.summary.subtotal | number:'1.0-0' }}</span>
-                  <span class="text-[9px] font-bold text-gray-400">{{ vendor.summary.meal_plan ? '· full meal plan' : '· ₹' + (vendor.pricePerPlate | number:'1.0-0') + '/plate × ' + vendor.summary.guests }}</span>
+                  <span class="text-[9px] font-bold text-gray-400">{{ !isCateringFlow ? '· ' + vendor.menuPricing.total_count + ' items' : (vendor.summary.meal_plan ? '· full meal plan' : '· ₹' + (vendor.pricePerPlate | number:'1.0-0') + '/plate × ' + vendor.summary.guests) }}</span>
                 </div>
                 <ng-template #perPlateOnly>
                   <p class="text-[13px] font-black text-[#1a0800] leading-tight">
-                    ₹{{ vendor.pricePerPlate | number:'1.0-2' }}<span class="text-[10px] font-bold text-gray-400"> / plate</span>
+                    <ng-container *ngIf="isCateringFlow">₹{{ vendor.pricePerPlate | number:'1.0-2' }}<span class="text-[10px] font-bold text-gray-400"> / plate</span></ng-container>
+                    <ng-container *ngIf="!isCateringFlow">₹{{ vendor.cartTotal | number:'1.0-2' }}<span class="text-[10px] font-bold text-gray-400"> for your cart</span></ng-container>
                   </p>
                 </ng-template>
                 <p *ngIf="vendor.summary?.applied" class="text-[10px] font-bold text-green-600 leading-snug mt-0.5">
@@ -320,16 +325,22 @@
                     class="shrink-0 px-2 py-1 rounded-lg bg-[#964F08] text-white text-[9px] font-black uppercase">
                     Add {{ vendor.summary.upcoming[0].guests_needed }}
                   </button>
+                  <button *ngIf="!isCateringFlow && vendor.summary.upcoming[0].amount_needed" (click)="goToItems($event)"
+                    class="shrink-0 px-2 py-1 rounded-lg bg-[#964F08] text-white text-[9px] font-black uppercase">
+                    Add items
+                  </button>
                 </div>
               </ng-container>
-              <p *ngIf="!vendor.offersFullMenu" class="text-[10px] font-bold text-red-500 leading-snug line-clamp-2">
+              <p *ngIf="vendor.menuNotSetUp" class="text-[10px] font-bold text-amber-600 leading-snug">{{ isCateringFlow ? 'Menu' : 'Items' }} not set up yet</p>
+              <p *ngIf="!vendor.offersFullMenu && !vendor.menuNotSetUp" class="text-[10px] font-bold text-red-500 leading-snug line-clamp-2">
                 Doesn't serve: {{ vendor.menuPricing.missing.join(', ') }}
               </p>
             </ng-container>
             <ng-template #plainDesc>
               <p class="text-[11px] text-gray-400 font-medium leading-snug line-clamp-2">
-                {{ vendor.description || 'Buffet &amp; servers included' }}
+                {{ vendor.describe || vendor.description || (isCateringFlow ? 'Buffet &amp; servers included' : 'Verified Bhagona partner') }}
               </p>
+              <p *ngIf="vendor.offers?.length" class="text-[10px] font-bold text-[#c2410c] mt-1"><i class="bi bi-gift-fill"></i> {{ $any(vendor.offers[0]).label }}</p>
             </ng-template>
           </div>
         </div>
